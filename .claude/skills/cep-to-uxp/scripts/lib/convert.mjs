@@ -200,7 +200,9 @@ Do not emit \`<button>\` for app chrome. The host can draw its own skin on a but
 
 Do not emit Radix Dialog, Popper, tooltip observers, or react-remove-scroll. A dialog is an absolute layer inside the panel: \`position: absolute; top: 0; left: 0; width: 100%; height: 100%\` for the scrim, and a card that is not the full height. Do not use \`inset\` or \`bottom\` as the only way to fill the panel. The app frame is \`position: relative; height: 100%; overflow: hidden\`.
 
-In \`tailwind.config.js\` set \`important: true\` and add \`require("./uxp-tailwind.cjs")\` to plugins. The UXP document ignores \`gap\`, does not match \`.mb-1\\\\.5\`, and drops \`rgb(var(--token) / alpha)\`. \`text-transform\` is documented as unsupported. The plugin writes \`[class~="mb-1.5"]\`, turns gap and space-y into child margins in pixels, and paints hex colors.
+When the project uses Tailwind, set \`important: true\` and add \`require("./uxp-tailwind.cjs")\` to plugins. The UXP document ignores \`gap\`, does not match \`.mb-1\\\\.5\`, and drops \`rgb(var(--token) / alpha)\`. \`text-transform\` is documented as unsupported. The plugin writes \`[class~="mb-1.5"]\`, turns gap and space-y into child margins in pixels, and paints hex colors.
+
+Review the native panel rendering checks in the skill's UXP document reference. Compare the actual source screens in the Adobe host at the same width, theme, and state. Check icon paint, text clipping, overlay stacking and scrolling, keyboard behavior, and selected and disabled styles where applicable. For affected native fields beneath overlays, preserve layout and value while the field is hidden, then restore it on close. Record host checks that could not be run.
 
 After the build, run \`node patch-react-doc.mjs <bundle>\`. React's \`nodeType === 9 ? node : node.ownerDocument\` throws when ownerDocument is missing. \`validate-uxp.mjs\` printing OK does not mean a click survives.
 

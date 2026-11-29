@@ -48,3 +48,12 @@ These crashed a real Premiere panel. They are not called out on the known-issues
 | Radix Dialog, tooltip, and `react-remove-scroll` | Do not mount them. A dialog is an absolute layer inside the panel. |
 
 There is no public per-app matrix for these rows. Do not invent one. When a panel is loaded in a second host, record which row still crashes and update this file.
+
+## Native panel rendering checks
+
+Use these checks for the controls present in the source extension. The rendering failures below were observed in Premiere. Confirm their applicability in the target host before introducing a workaround.
+
+- **Icons.** Compare outline and filled icons against the source on supported themes, including selected and disabled states. UXP may drop paint inherited from an SVG root even after replacing currentColor. Set concrete stroke, stroke width, and fill on each affected shape. Preserve intentional fills, theme colors, and per-shape overrides.
+- **Text controls.** Test empty, populated, and multiline states at the narrow supported width. Use explicit line height and a border-box minimum height that includes content, padding, and borders. If auto-sizing, reset to the minimum before measuring and clamp the measured size to the supported range. Keep adjacent controls in normal flow and confirm overflowing content can still scroll.
+- **Overlays.** Check dialogs and menus over populated fields. If UXP paints a native field above an overlay, hide or unmount the affected field while the overlay is open. Preserve its layout space and value. Disable background interaction, keep the overlay content scrollable, and restore the field and focus on close.
+- **State and affordances.** Compare selected, disabled, and error states. Use explicit supported styles when a utility or inherited style fails to render. If replacing a native button with a role-based element, preserve an accessible name, focus, Enter and Space activation, and disabled behavior.

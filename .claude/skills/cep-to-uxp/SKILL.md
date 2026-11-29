@@ -82,7 +82,7 @@ node scripts/convert.mjs --input /absolute/path/to/cep-extension --out /absolute
 Do not switch `bolt-*` or `native` to `retarget` because source exists. Do not switch `keep` to `retarget` unless the user asked for a WebView. Follow the choice they just gave.
 
 5. If the strategy is `blocked`, stop. Explain which hosts cannot be targeted. Do not invent a manifest `app` id.
-6. Read `MIGRATION.md`, `host-handlers.js`, and `legacy-extendscript/`. Rewrite every throwing handler before calling the port finished. Return strings to the page. Do not invent Photoshop `batchPlay` descriptors. Premiere calls use `require("premierepro")` after you confirm the current API.
+6. Read `MIGRATION.md`, `host-handlers.js`, and `legacy-extendscript/`. Port handlers backed by documented host APIs. Record uncovered actions and their source call sites in `MIGRATION.md`. Return strings to the page. Do not invent Photoshop `batchPlay` descriptors. Premiere calls use `require("premierepro")` after you confirm the current API.
 7. Validate, then fix the output until it prints `OK`:
 
 ```bash
@@ -92,22 +92,23 @@ node scripts/validate-uxp.mjs --input /absolute/path/to/extension-uxp
 8. Tell the user every **uncovered** line in `MIGRATION.md` before anything else. A valid manifest does not mean those features work.
 9. If the user chose `native` or `bolt-*`, clone the CEP UI. This is a pure UXP port, not a new smaller panel.
 
-- Read `bolt/PORT.md` and the screens in `bolt/cep-src/` (or the CEP `src/` next to a built snapshot). Port every visible region: header actions, credits, history, menus, suggestion cards, chips, composer, attachments, and empty-state copy.
+- Read the editable CEP screens and their styles. For Bolt ports, also read `bolt/PORT.md` and use the source in `bolt/cep-src/` when available. Inventory the actual screens, controls, and states of the selected extension before porting them.
 - Keep the same labels and prompts. Do not rewrite an edit command into "describe the edit."
 - Spectrum is the widget set when a control is rewritten. It is not permission to delete a control.
-- If the handler cannot perform the action (`evalScript`, JSX, `child_process`, `listen()`), the control stays and the click returns the old error string.
+- Keep controls for uncovered actions. Preserve any error text callers depend on and show a clear failure in the UI when the action is unavailable.
 - Do not ship the bolt starter paragraph as the product. Do not design the page around only the host reads you have implemented.
 - The converter does not write a `webview/` folder for this path. Do not add one. Do not put `<webview>` in `index.html`, even commented out. Do not point manifest icons at `webview/`.
 - A hybrid scan is not a reason to keep the old page as the panel. Node that only loads when `window.cep` exists does not make the product a WebView.
 - A name that appears only in a comment, such as `evalTS("myFunc")` in a bolt example, is not a feature. List the real host functions you can read.
+- Use the [native panel rendering checks](references/uxp-document.md#native-panel-rendering-checks) for the controls and states present in this extension.
 - Premiere has no `MutationObserver`. Keep `build.modulePreload: false` and an iife bundle. Vite's modulepreload polyfill throws `MutationObserver is not defined` and the panel never paints.
 - Do not pass `value` as a React prop on `sp-textfield`, `sp-picker`, or `sp-menu-item`. In Premiere those properties are getter-only and React throws `Cannot set property value`. Set `value` and `selected` with `setAttribute`.
 
-Photoshop, InDesign, Premiere, and Media Encoder share one UXP document. It is not the CEP browser. The crashes in the Gemo log were found in Premiere. Adobe lists the same HTML and CSS gaps on the Photoshop known-issues page. Apply the compat script, the Tailwind plugin, and `bolt/PORT.md` on every host. Read [references/uxp-document.md](references/uxp-document.md). An uncaught exception can clear the panel. `validate-uxp.mjs` printing `OK` does not mean a click survives.
+Photoshop, InDesign, Premiere, and Media Encoder share one UXP document. It is not the CEP browser. The observed compatibility failures were reproduced in Premiere. Adobe lists the same HTML and CSS gaps on the Photoshop known-issues page. Use the compatibility script for native panels. For Bolt projects, follow the generated port guide and use the Tailwind plugin when the project uses Tailwind. Read [references/uxp-document.md](references/uxp-document.md). An uncaught exception can clear the panel. `validate-uxp.mjs` printing `OK` does not mean a click survives.
 
 - Load the parent folder in the UXP Developer Tool, not `bolt/`.
 - Leave `uxp-compat.js` as the first script in `index.html`.
-- Set Tailwind `important: true` and require `./uxp-tailwind.cjs`. Do not paint with `rgb(var(--token) / alpha)`. `text-transform` is unsupported.
+- When using Tailwind, set `important: true` and require `./uxp-tailwind.cjs`. Do not paint with `rgb(var(--token) / alpha)`. `text-transform` is unsupported.
 - App chrome is `<div role="button">`, not `<button>`. Do not mount Radix Dialog, Popper, a tooltip observer, or `react-remove-scroll`. A dialog is an absolute layer inside the panel, with explicit `top`, `left`, `width`, and `height`.
 - Build the bolt app, then run `node bolt/patch-react-doc.mjs` on the bundle, before calling the port done.
 - Host APIs still differ. Photoshop uses `require("photoshop")`. InDesign uses `require("indesign")`. Premiere uses `require("premierepro")`. None of them run ExtendScript.
@@ -129,13 +130,11 @@ Words:
 node scripts/inventory-ui.mjs --cep /absolute/path/to/cep-src --uxp /absolute/path/to/extension-uxp/bolt/src
 ```
 
-For a WebView port, point `--uxp` at `webview/` or `ui-src/`. Exit 1 means a visible CEP label is missing. Put it back, or name it in `MIGRATION.md` with the file that showed it. Do not drop it because the handler cannot run.
+Point the inventory at the actual UI source for the selected path. Review missing entries against the CEP screens because the inventory can also extract code fragments or miss text generated at runtime. Restore missing visible content or record it with its source file.
 
-Layout: the inventory does not see spacing, cards, or a missing column. Premiere cannot be opened from this skill. After the labels match, look at the page. Build the panel and open that HTML in a browser when it does not require `require("uxp")` at import time. Otherwise ask the user for a screenshot of the UXP panel next to the CEP panel. Compare header, suggestion cards, chips, and the composer. Do not say the UI matches until that picture does.
+13. Compare the CEP and UXP panels in the target Adobe host at equivalent sizes, themes, and UI states. Check the narrow supported width and a typical width, and exercise the controls that exist in the extension. Check startup, scrolling, keyboard interaction, and the output of ported actions. A browser preview and static validation are useful preliminary checks. If Adobe testing is unavailable, ask the user for the comparison or record which checks remain unverified. Report structural validation, visual parity, and host behavior according to the evidence for each.
 
-13. The folder still has to be loaded in the UXP Developer Tool. "The panel opened" is not done. Done means the page is visible, the inventory has no unexplained missing labels, the screenshot matches the CEP layout, and each source call returns the old string from a handler or is still named as uncovered with the file that calls it.
-
-If you change the converter, run `npm test` from this skill directory and leave it passing.
+If you change the converter, run `npm test` from the converter repository root and leave it passing.
 
 ## Strategy
 

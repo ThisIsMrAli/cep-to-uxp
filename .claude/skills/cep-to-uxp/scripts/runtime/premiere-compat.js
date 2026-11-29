@@ -1,4 +1,26 @@
 (function () {
+  // React supplies User Timing options. Older UXP treats them as a mark name.
+  if (typeof performance !== "undefined" && typeof performance.measure === "function") {
+    var timing = performance;
+    var measure = timing.measure;
+    var compatibleMeasure = function (name, startOrOptions) {
+      if (startOrOptions === null || typeof startOrOptions !== "object") {
+        return measure.apply(timing, arguments);
+      }
+      try {
+        return measure.apply(timing, arguments);
+      } catch (error) {
+        if (error.name !== "NotFoundError") throw error;
+        // This measurement only feeds React's profiling timeline.
+      }
+    };
+    Object.defineProperty(timing, "measure", {
+      configurable: true,
+      writable: true,
+      value: compatibleMeasure
+    });
+  }
+
   function SilentObserver() {
     this._observer = this;
   }
