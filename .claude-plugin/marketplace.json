@@ -5,15 +5,15 @@
     "name": "cep-to-uxp"
   },
   "metadata": {
-    "description": "CEP to UXP migration skill for React, Vue, Svelte, Angular, TypeScript, and vanilla JavaScript panels.",
-    "version": "1.4.0"
+    "description": "Guided CEP-to-UXP migration for Photoshop, InDesign, Premiere Pro, and Media Encoder, with side-by-side previews, optional Adobe testing, and screenshot review.",
+    "version": "1.9.0"
   },
   "plugins": [
     {
       "name": "cep-to-uxp",
       "source": "./",
-      "description": "Converts legacy Adobe CEP extensions into UXP plugins with a WebView bridge.",
-      "version": "1.4.0",
+      "description": "Guided CEP-to-UXP migration for Photoshop, InDesign, Premiere Pro, and Media Encoder, with side-by-side previews, optional Adobe testing, and screenshot review.",
+      "version": "1.9.0",
       "author": {
         "name": "cep-to-uxp"
       },

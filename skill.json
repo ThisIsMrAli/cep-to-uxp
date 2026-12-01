@@ -1,7 +1,7 @@
 {
   "name": "cep-to-uxp",
   "displayName": "CEP to UXP",
-  "description": "Converts legacy Adobe CEP and CSXS extensions into UXP plugins for Photoshop, InDesign, Premiere Pro, and Media Encoder. Prefers native UXP or a Spectrum starter. WebView is last resort.",
+  "description": "Guided CEP-to-UXP migration for Photoshop, InDesign, Premiere Pro, and Media Encoder, with side-by-side previews, optional Adobe testing, and screenshot review.",
   "version": "1.9.0",
   "author": "cep-to-uxp",
   "license": "MIT",
@@ -28,5 +28,5 @@
     "agents"
   ],
   "skillPath": ".claude/skills/cep-to-uxp",
-  "install": "npx skills add <owner>/cep-to-uxp --skill cep-to-uxp -a {{platform}}"
+  "install": "npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a {{platform}}"
 }
