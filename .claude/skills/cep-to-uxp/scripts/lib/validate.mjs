@@ -6,21 +6,19 @@ import { SUPPORTED_APPS } from "./hosts.mjs";
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 
-export function validatePlugin(dir) {
+export function validatePlugin(dir, { boltProject } = {}) {
   const errors = [];
   const warnings = [];
   const root = path.resolve(dir);
   const manifestPath = path.join(root, "manifest.json");
-  const reportPath = path.join(root, "migration-report.json");
+  const reportPath = path.join(boltProject ? path.join(boltProject, "migration") : root, "migration-report.json");
+  const migrationPath = path.join(boltProject || root, "MIGRATION.md");
   if (!fs.existsSync(manifestPath)) {
     return { ok: false, errors: ["manifest.json is missing"], warnings };
   }
   if (!fs.existsSync(reportPath)) errors.push("migration-report.json is missing");
-  if (!fs.existsSync(path.join(root, "MIGRATION.md"))) errors.push("MIGRATION.md is missing");
+  if (!fs.existsSync(migrationPath)) errors.push("MIGRATION.md is missing");
   if (fs.existsSync(path.join(root, "CSXS"))) errors.push("CSXS/ was copied into the UXP plugin");
-  if (findNamed(root, ".env").length || findNamed(root, "node_modules").length) {
-    errors.push("node_modules or .env was copied into the plugin");
-  }
 
   let manifest;
   try {
@@ -59,8 +57,8 @@ export function validatePlugin(dir) {
   }
 
   const strategy = report.strategy || "webview";
-  const migration = fs.existsSync(path.join(root, "MIGRATION.md"))
-    ? fs.readFileSync(path.join(root, "MIGRATION.md"), "utf8")
+  const migration = fs.existsSync(migrationPath)
+    ? fs.readFileSync(migrationPath, "utf8")
     : "";
   const scripts = report.scan?.evalScripts || [];
   for (const script of scripts) {
@@ -68,7 +66,15 @@ export function validatePlugin(dir) {
   }
 
   const ui = report.ui || "";
-  if (ui.startsWith("bolt-")) validateBolt(root, manifest, report, errors);
+  const installed = findNamed(root, "node_modules");
+  if (findNamed(root, ".env").length || installed.some((file) => ui !== "native-ts" || file !== path.join(root, "node_modules"))) {
+    errors.push("node_modules or .env was copied into the plugin");
+  }
+  if (ui === "native-ts" && !fs.existsSync(path.join(root, "uxp-panel.js"))) {
+    errors.push("Run npm run build to emit the native TypeScript panel before validation.");
+  }
+  if (ui.startsWith("bolt-") && boltProject) validateBoltBuild(root, boltProject, manifest, errors);
+  else if (ui.startsWith("bolt-")) validateBolt(root, manifest, report, errors);
   else if (strategy === "native" || ui === "native") validateNative(root, manifest, [...panels, ...commands], errors);
   else validateWebview(root, manifest, report, scripts, strategy, errors, warnings);
 
@@ -120,6 +126,24 @@ function checkIcons(manifest, errors) {
       if (seen.has(theme)) errors.push(`Two manifest icons use the theme ${theme}.`);
       seen.add(theme);
     }
+  }
+}
+
+function validateBoltBuild(root, project, manifest, errors) {
+  if (manifest.requiredPermissions?.webview || fs.existsSync(path.join(root, "webview"))) {
+    errors.push("A native Bolt build must keep WebView disabled.");
+  }
+  const config = fs.readFileSync(path.join(project, "vite.config.ts"), "utf8");
+  if (!/modulePreload:\s*false/.test(config)) errors.push("Bolt Vite config must disable module preload.");
+  const htmlPath = path.join(root, manifest.main || "");
+  if (manifest.main && fs.existsSync(htmlPath)) {
+    const html = fs.readFileSync(htmlPath, "utf8");
+    if (/<webview\b/i.test(html)) errors.push("A native Bolt build must not contain a WebView.");
+    if (!Array.from(html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)/gi)).some(([, src]) => {
+      const relative = src.replace(/^\//, "");
+      const file = path.resolve(path.dirname(htmlPath), relative);
+      return file.startsWith(root + path.sep) && fs.existsSync(file);
+    })) errors.push("The built Bolt panel has no local script bundle.");
   }
 }
 

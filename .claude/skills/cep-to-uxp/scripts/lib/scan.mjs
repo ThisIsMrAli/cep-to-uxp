@@ -121,6 +121,8 @@ const BROWSER_LIBS = [
   "daisyui",
   "react-bootstrap"
 ];
+const isBrowserLibrary = (name) => BROWSER_LIBS.includes(name) ||
+  /^@(?:radix-ui|floating-ui|headlessui|codemirror)\//.test(name);
 const BUNDLERS = ["webpack", "vite", "parcel", "rollup", "esbuild", "gulp", "grunt", "browserify", "rspack", "bolt-cep"];
 const OPENER_NAMES = new Set(["explorer.exe", "explorer", "open", "xdg-open"]);
 const RUNTIME_LIB = /^(CSInterface|Vulcan|CEPEngine_extensions)(\.min)?\.js$/i;
@@ -221,6 +223,9 @@ function normalizeRel(value) {
   if (!value) return "";
   let relative = String(value).trim().replace(/\\/g, "/");
   if (relative.startsWith("./")) relative = relative.slice(2);
+  if (path.posix.isAbsolute(relative) || /^[\w-]+:/.test(relative) || relative.split("/").includes("..")) {
+    throw new Error(`CEP manifest resource must stay inside the extension: ${relative}`);
+  }
   return relative;
 }
 
@@ -319,7 +324,7 @@ function readPackageDeps(file, report) {
     for (const name of Object.keys(deps || {})) {
       if (FRAMEWORK_PACKAGES[name]) report.frameworks.add(FRAMEWORK_PACKAGES[name]);
       if (name === "typescript") report.languages.add("typescript");
-      if (BROWSER_LIBS.includes(name)) report.browserLibs.add(name);
+      if (isBrowserLibrary(name)) report.browserLibs.add(name);
       if (BUNDLERS.includes(name)) report.bundlers.add(name);
     }
   } catch (error) {
@@ -489,10 +494,7 @@ function chooseExtension(input) {
     );
   }
   const manifest = chosen[0];
-  let root = input;
-  if (/(^|\/)build\/CSXS\/manifest\.xml$/i.test(asRel(manifest)) && path.basename(input) !== "build") {
-    root = path.resolve(manifest, "../..");
-  }
+  const root = path.resolve(manifest, "../..");
   return { root, manifest, note };
 }
 
@@ -576,6 +578,7 @@ export function scanCep(input) {
     for (const match of text.matchAll(/from\s+['"](?:node:)?([^'"]+)['"]/g)) {
       const name = match[1];
       if (FRAMEWORK_PACKAGES[name]) frameworks.add(FRAMEWORK_PACKAGES[name]);
+      if (isBrowserLibrary(name)) browserLibs.add(name);
       if (NODE_BUILTINS.has(name)) nodeBuiltins.add(name);
       if (!preload && HYBRID_BUILTINS.has(name)) appHybrid = true;
       if (preload && HYBRID_BUILTINS.has(name)) hybridNotBuilt = true;

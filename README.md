@@ -2,7 +2,7 @@
 
 An [Agent Skill](https://agentskills.io/specification) that turns a legacy Adobe CEP extension into a UXP plugin for Photoshop, InDesign, Premiere Pro, and Media Encoder.
 
-The agent always asks which UI path to take. Prefer native UXP HTML or a bolt Spectrum starter. A [UXP WebView](https://developer.adobe.com/uxp/uxp-api/reference-js/global-members/html-elements/html-web-view-element) is last resort, for keeping an existing React, Vue, Svelte, Angular, Solid, Lit, Alpine, TypeScript, or plain JavaScript page. ExtendScript and Node move to the UXP host, where `require("photoshop")`, `require("indesign")`, `require("premierepro")`, and `localFileSystem` exist. The CEP project is not modified.
+The agent recommends a native path based on the source. Choose HTML and JavaScript, native TypeScript, or a matching Bolt framework. A [UXP WebView](https://developer.adobe.com/uxp/uxp-api/reference-js/global-members/html-elements/html-web-view-element) is available as a fallback for browser-dependent UI. The port uses documented UXP APIs for supported host actions and writes the new plugin to a separate destination.
 
 Invoke it in Cursor with `/cep-to-uxp`.
 
@@ -10,36 +10,32 @@ A designed copy of this guide is published at [thisismrali.github.io/cep-to-uxp]
 
 ## What the agent actually does
 
-A loaded WebView is not a finished port. Buttons that still call `evalScript`, `cep.fs`, or `require("fs")` inside the page do nothing, because that page is a browser and UXP is the host.
+The live dashboard guides the migration from scan through review.
 
-The skill makes the agent follow one procedure:
+1. Select the target Adobe app, UI framework, WebView usage, styling and a separate destination. The framework recommendation comes from the scanned source. No WebView is always recommended on its own card. The skill checks the full CEP project tree and asks for confirmation before writing the new project.
+2. Refresh the Adobe docs and scaffold. Bolt React, Vue and Svelte use the same pinned installer as UXP Assistant, preserving Bolt’s watch, build and packaging scripts.
+3. Port the original screens and host actions. The dashboard compares the built CEP panel with a UXP Playground preview at a shared width.
+4. Choose whether the agent should test both panels in Adobe. Desktop automation requires opt-in and may prompt for separate permissions. Validate the build and review the port with as many rounds of feedback and screenshots as needed.
+5. Type “continue” to resume a saved session.
 
-1. Confirm the folder contains `CSXS/manifest.xml`. Stop if it is already a UXP plugin.
-2. Refresh Adobe’s public UXP docs, including known issues, unsupported HTML, and the supported CSS list. Read the live summary. If a documented app id is missing from the skill, stop. Do not invent one.
-3. Scan the project. A `build/`, `dist/`, `out/`, or `release/` folder is a snapshot. Source next to it (`src/`, `app/`, Vue, Svelte, TSX, JSX, or a build script) is what gets read.
-4. Stop and ask which UI mode, which shell design, and which host. Do not pick them automatically. Suggest native UXP or bolt first. WebView is last resort.
-5. Write a new folder. Validate it until the checker prints `OK`.
-6. Say every uncovered line in `MIGRATION.md` before anything else.
-7. When the user chose bolt or native, recreate the UI on that path. When `RETARGET.md` is present, they chose WebView: edit `ui-src/`, move readable ExtendScript and Node onto `host-handlers.js`, rebuild with the project’s own script, and load that bundle in the WebView.
-
-Done means each source call returns the old string from a host handler, or it is still named as uncovered with the file that calls it. "The panel opened" is not that list.
+The [skill workflow](.claude/skills/cep-to-uxp/SKILL.md) includes the porting and host checks. The [dashboard guide](.claude/skills/cep-to-uxp/references/migration-dashboard.md) explains how to connect and update UXP Playground.
 
 ## Install
 
-[Node.js 18](https://nodejs.org/) or newer. The converter uses the Node standard library. Tests use `jsdom`.
+[Node.js 20](https://nodejs.org/) or newer for the guided workflow. The standalone converter supports Node.js 18. The UXP preview uses an UXP Playground checkout with its dependencies and vendor files prepared.
 
 ```bash
-npx skills add <owner>/cep-to-uxp --skill cep-to-uxp -a cursor
-npx skills add <owner>/cep-to-uxp --skill cep-to-uxp -a claude-code
-npx skills add <owner>/cep-to-uxp --skill cep-to-uxp -a codex
+npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a cursor
+npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a claude-code
+npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a codex
 ```
 
-Add `-g` to install it for every project. From a local clone, use `.` instead of `<owner>/cep-to-uxp`.
+Add `-g` to install it for every project. From a local clone, use `.` instead of `ThisIsMrAli/cep-to-uxp`.
 
 Claude Code can load this repository as a plugin:
 
 ```text
-/plugin marketplace add <owner>/cep-to-uxp
+/plugin marketplace add ThisIsMrAli/cep-to-uxp
 /plugin install cep-to-uxp@cep-to-uxp
 ```
 
@@ -49,7 +45,14 @@ This clone already links the skill into Cursor, Claude, Codex, Gemini, Windsurf,
 node install-agents.mjs --global
 ```
 
-## Use it yourself
+## Start the guided workflow
+
+```bash
+node .claude/skills/cep-to-uxp/scripts/skill.mjs start --input /path/to/cep-extension
+node .claude/skills/cep-to-uxp/scripts/skill.mjs session next
+```
+
+## Standalone converter
 
 ```bash
 node .claude/skills/cep-to-uxp/scripts/refresh-docs.mjs
@@ -57,7 +60,6 @@ node .claude/skills/cep-to-uxp/scripts/scan-cep.mjs --input /path/to/cep-extensi
 node .claude/skills/cep-to-uxp/scripts/convert.mjs \
   --input /path/to/cep-extension \
   --out /path/to/extension-uxp \
-  --force \
   --ui bolt-react \
   --design spectrum \
   --host PS
@@ -66,13 +68,14 @@ node .claude/skills/cep-to-uxp/scripts/validate-uxp.mjs --input /path/to/extensi
 
 `--host` is `PS`, `ID`, `premierepro`, or `ame`. Exit code 2 means only `MIGRATION.md` was written, because no declared host can be targeted.
 
-Load the output folder in the [UXP Developer Tool](https://developer.adobe.com/photoshop/uxp/2022/guides/devtool/). This repository cannot start the Adobe apps.
+Load the output folder containing `manifest.json` in [UXP Developer Tools](https://developer.adobe.com/photoshop/uxp/2022/guides/devtool/). Standalone validation checks the plugin structure. The guided workflow can record separate Adobe test results after opt-in.
 
 ## UI modes
 
 | `--ui` | When to use it | What gets written |
 | --- | --- | --- |
 | `native` | Suggested for a small static or vanilla page. | The CEP HTML is the UXP document. No WebView. A leftover `new CSInterface()` throws. |
+| `native-ts` | Suggested for TypeScript without a UI framework. | Native panel HTML, a TypeScript entry in `uxp-src/`, and a build script. |
 | `bolt-react` | Suggested for React, Preact, Angular, Solid, Lit, and similar stacks. | A pure UXP document plus `bolt/cep-src/` to clone. No WebView folder. Dependencies are not installed. |
 | `bolt-vue` | Suggested for Vue or Nuxt. | A bolt-uxp Vue starter in `bolt/`. |
 | `bolt-svelte` | Suggested for Svelte. | A bolt-uxp Svelte starter in `bolt/`. |

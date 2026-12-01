@@ -6,7 +6,7 @@
     <title>CEP to UXP — carry an existing Adobe panel into UXP</title>
     <meta
       name="description"
-      content="Open-source agent skill that clones a CEP panel into a pure UXP plugin for Photoshop, InDesign, Premiere Pro, and Media Encoder. WebView is the last path. Every run reads Adobe’s current UXP limits."
+      content="Migrate an Adobe CEP panel to UXP with a guided agent skill. Compare both panels in a live dashboard, review host compatibility, and test in Adobe with your approval."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://thisismrali.github.io/cep-to-uxp/" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="CEP to UXP" />
     <meta
       property="og:description"
-      content="Clone a CEP panel into pure UXP. Same labels and controls. WebView only when the old page must stay."
+      content="Guide a native CEP-to-UXP migration and compare the original panel and the port side by side."
     />
     <meta property="og:url" content="https://thisismrali.github.io/cep-to-uxp/" />
     <meta name="twitter:card" content="summary" />
@@ -266,7 +266,7 @@
       <a class="mark" href="#content">cep-to-uxp</a>
       <nav aria-label="Page">
         <a href="#why">Why</a>
-        <a href="#path">Path</a>
+        <a href="#path">Workflow</a>
         <a href="#modes">Modes</a>
         <a href="#limits">Limits</a>
         <a href="#install">Install</a>
@@ -278,8 +278,9 @@
           <p class="kicker">Open-source agent skill</p>
           <h1>The panel people already use, carried into UXP.</h1>
           <p class="lede">
-            CEP to UXP clones an existing Adobe panel into a pure UXP plugin.
-            The labels, prompts, and controls stay. WebView is the last path, used only when the old page itself must remain.
+            Migrate an existing Adobe CEP panel to UXP. Choose the target app and stack,
+            then compare the original and the port in a live dashboard as the agent works.
+            Native UXP is recommended. WebView is available as a fallback.
           </p>
           <div class="actions">
             <a class="button primary" href="https://github.com/ThisIsMrAli/cep-to-uxp">View the source</a>
@@ -299,23 +300,23 @@
             </div>
             <div>
               <dt>Output</dt>
-              <dd>Native UXP, or a bolt React, Vue, or Svelte port. WebView only if you ask to keep the old page.</dd>
+              <dd>Native HTML and JavaScript, native TypeScript, or the original Bolt starter for React, Vue, or Svelte.</dd>
             </div>
             <div>
               <dt>Docs</dt>
-              <dd>Refreshes Adobe’s UXP docs on every run and stops if a documented app id is missing.</dd>
+              <dd>Refreshes Adobe’s shared UXP and selected host references. The report identifies live, cached, and unavailable pages.</dd>
             </div>
             <div>
               <dt>Limits</dt>
               <dd>Reads the current known issues, unsupported HTML, and supported CSS before it writes files.</dd>
             </div>
             <div>
-              <dt>Result</dt>
-              <dd>Clones the labels, prompts, and controls. A missing control is not a finished port.</dd>
+              <dt>Dashboard</dt>
+              <dd>Two interactive previews at the same panel size, a screen and action inventory, and saved progress.</dd>
             </div>
             <div>
-              <dt>Check</dt>
-              <dd>Validates the written plugin and compares the visible labels with the CEP screen.</dd>
+              <dt>Review</dt>
+              <dd>Request changes with screenshots. The compatibility report records uncovered features, workarounds, and verification evidence.</dd>
             </div>
           </dl>
         </article>
@@ -347,15 +348,17 @@
       </section>
 
       <section class="block" id="path">
-        <h2>What the agent is required to do</h2>
-        <p class="intro">It is a procedure, not a one-shot copy. Cursor, Claude Code, Codex, Gemini CLI, Windsurf, GitHub Copilot, Continue, and OpenCode can all load the same folder.</p>
+        <h2>From scan to review</h2>
+        <p class="intro">Follow the migration in a local browser dashboard or in chat. If the agent stops, type <strong>continue</strong> to resume the saved session.</p>
         <ol class="steps">
-          <li><strong>Refresh Adobe’s docs on this run.</strong> Known issues, unsupported HTML, and the supported CSS list are saved and followed. A new app id stops the port. None is invented.</li>
-          <li><strong>Read the source, not only the built snapshot.</strong> Then stop and ask: UI, design, and host.</li>
-          <li><strong>Clone the screens into pure UXP.</strong> Native HTML, or a bolt React, Vue, or Svelte port. Same regions and copy. A missing label is not finished.</li>
-          <li><strong>Move host work out of the page.</strong> Photoshop, InDesign, Premiere, and Media Encoder APIs run in the host. JSX is never executed.</li>
-          <li><strong>Load the parent folder</strong> in the UXP Developer Tool. A checker that prints OK does not mean a click survives.</li>
+          <li><strong>Scan and choose.</strong> Pick the Adobe host, framework, WebView setting, and styling on separate cards. Confirm a dedicated output folder before the skill writes the new project.</li>
+          <li><strong>Refresh Adobe’s docs and scaffold.</strong> The agent reads the selected host’s API references and UXP limits. Bolt ports keep the starter’s build, watch, and package scripts.</li>
+          <li><strong>Port the screens and actions.</strong> The agent inventories the original UI and moves supported CEP and ExtendScript actions to documented UXP APIs.</li>
+          <li><strong>Compare the panels.</strong> The dashboard uses a local UXP Playground checkout to render the built port alongside the CEP panel at the same width and height. Both previews use simulated host behavior.</li>
+          <li><strong>Choose whether to test in Adobe.</strong> Desktop automation is optional. Supported agents ask before opening the target host and UXP Developer Tools. Each app permission can prompt separately.</li>
+          <li><strong>Validate and review.</strong> Request changes with notes or screenshots as often as needed. Accept the current port and any listed limitations when you are ready.</li>
         </ol>
+        <p class="intro"><a href="https://github.com/ThisIsMrAli/cep-to-uxp/blob/main/.claude/skills/cep-to-uxp/references/migration-dashboard.md">Read the dashboard and preview setup guide</a>.</p>
       </section>
 
       <section class="block" id="modes">
@@ -369,7 +372,12 @@
             <tr>
               <td><code>native</code></td>
               <td>A small static or vanilla page.</td>
-              <td>The HTML is the UXP document. No WebView.</td>
+              <td>HTML and JavaScript render directly in UXP.</td>
+            </tr>
+            <tr>
+              <td><code>native-ts</code></td>
+              <td>TypeScript without a UI framework.</td>
+              <td>A native UXP document with a TypeScript build entry.</td>
             </tr>
             <tr>
               <td><code>bolt-react</code></td>
@@ -427,12 +435,12 @@
 
       <section class="block" id="install">
         <h2>Install it in the agent you already use</h2>
-        <p class="intro">Node.js 18 or newer. The same skill runs in Cursor, Claude Code, Codex, Gemini CLI, Windsurf, GitHub Copilot, Continue, and OpenCode. Change only the last flag:</p>
+        <p class="intro">Use Node.js 20 or newer for the guided workflow. Install the same skill in Cursor, Claude Code, Codex, Gemini CLI, Windsurf, GitHub Copilot, Continue, or OpenCode.</p>
         <pre><code>npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a cursor
 npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a claude-code
 npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a codex</code></pre>
         <p class="intro">Use <code>-a gemini-cli</code>, <code>-a windsurf</code>, <code>-a github-copilot</code>, <code>-a continue</code>, or <code>-a opencode</code> the same way. Add <code>-g</code> to install it for every project.</p>
-        <p class="intro">Then run <code>/cep-to-uxp</code> on the folder that contains <code>CSXS/manifest.xml</code>. The agent asks before it converts.</p>
+        <p class="intro">Ask your agent to use <code>cep-to-uxp</code> on your CEP project. Choose the dashboard or chat when prompted. To render the UXP preview, point the skill at your prepared local UXP Playground checkout.</p>
         <p class="intro">Claude Code can also load this repository as a plugin:</p>
         <pre><code>/plugin marketplace add ThisIsMrAli/cep-to-uxp
 /plugin install cep-to-uxp@cep-to-uxp</code></pre>

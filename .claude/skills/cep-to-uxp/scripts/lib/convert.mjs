@@ -23,7 +23,7 @@ import { CONFIG_FILES } from "./layers.mjs";
 import { writeBoltStarter } from "./bolt.mjs";
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "CSXS", "csxs"]);
-const UI_CHOICES = new Set(["keep", "bolt-react", "bolt-vue", "bolt-svelte", "native", "retarget"]);
+const UI_CHOICES = new Set(["keep", "bolt-react", "bolt-vue", "bolt-svelte", "native", "native-ts", "retarget"]);
 const DESIGN_CHOICES = new Set(["spectrum", "preserve"]);
 
 export function convertCep(options) {
@@ -33,8 +33,9 @@ export function convertCep(options) {
   const ui = normalizeUi(options.ui);
   const design = normalizeDesign(options.design);
   const scan = scanCep(input);
+  assertSafeDestination(scan, out);
   const decision = decide(scan, {
-    strategy: ui === "native" ? "native" : options.strategy || "auto",
+    strategy: ["native", "native-ts"].includes(ui) ? "native" : options.strategy || "auto",
     host: options.host
   });
   decision.ui = ui;
@@ -79,21 +80,52 @@ export function convertCep(options) {
     size: extension.size || { width: 480, height: 360 }
   }));
 
-  if (ui.startsWith("bolt-")) writeBoltProduct(scan, decision, out, panels, ui);
+  if (ui.startsWith("bolt-")) {
+    writeBoltProduct(scan, decision, out, panels, ui);
+    decision.strategy = "native";
+    decision.reasons = ["The selected Bolt UI renders in native UXP. Port CEP and ExtendScript actions to the selected host's APIs."];
+  }
   else if (decision.strategy === "native" || ui === "native") writeNative(scan, decision, out, panels);
   else writeWebview(scan, decision, out, panels);
   if (ui === "retarget") writeRetarget(scan, out);
 
   const report = { strategy: decision.strategy, ui, panels, scan, decision };
   fs.writeFileSync(path.join(out, "migration-report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  fs.writeFileSync(path.join(out, "MIGRATION.md"), renderMigration(scan, decision, { output: out, ui }));
+  fs.writeFileSync(path.join(out, "MIGRATION.md"), renderMigration(scan, decision, { output: out, ui, guided: options.guided }));
+  if (ui === "native-ts") configureTypeScript(out, report);
   return { exitCode: 0, report };
+}
+
+function configureTypeScript(project, report) {
+  const source = path.join(project, "uxp-src");
+  fs.mkdirSync(source, { recursive: true });
+  fs.writeFileSync(path.join(source, "panel.ts"), "// Port the CEP TypeScript entrypoints here. Import other modules from this entry.\n");
+  const pkg = {
+    name: report.scan.bundle.id.replace(/[^a-z0-9-]/gi, "-").toLowerCase(),
+    private: true,
+    version: report.scan.bundle.version,
+    scripts: {
+      build: "esbuild uxp-src/panel.ts --bundle --format=iife --external:uxp --external:photoshop --external:indesign --external:premierepro --external:mediaencoder --outfile=uxp-panel.js",
+      dev: "npm run build -- --watch"
+    },
+    devDependencies: { esbuild: "^0.25.0" }
+  };
+  fs.writeFileSync(path.join(project, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+  const bundle = path.join(project, "uxp-panel.js");
+  for (const mainPath of new Set(report.panels.map((panel) => panel.mainPath))) {
+    const entry = path.join(project, mainPath);
+    if (!fs.existsSync(entry)) continue;
+    const script = `<script src="${relativeUrl(entry, bundle)}"></script>`;
+    const html = fs.readFileSync(entry, "utf8");
+    fs.writeFileSync(entry, /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${script}\n</body>`) : html + script);
+  }
+  fs.appendFileSync(path.join(project, "MIGRATION.md"), "\n## Native TypeScript\n\nPort the editable entrypoints into uxp-src/panel.ts. Replace the old CEP UI scripts as part of the port and remove stale script tags. Install the declared dependency and run npm run build before loading manifest.json.\n");
 }
 
 function normalizeUi(value) {
   const ui = value || "keep";
   if (!UI_CHOICES.has(ui)) {
-    throw new Error(`Unknown --ui ${ui}. Use keep, bolt-react, bolt-vue, bolt-svelte, native, or retarget.`);
+    throw new Error(`Unknown --ui ${ui}. Use keep, bolt-react, bolt-vue, bolt-svelte, native, native-ts, or retarget.`);
   }
   return ui;
 }
@@ -194,17 +226,17 @@ function renderPortPlan(scan, ui) {
 
 Photoshop, InDesign, Premiere Pro, and Media Encoder share this document. It is not the CEP browser. The crashes below were hit in Premiere. Adobe's known-issues page lists the same HTML and CSS gaps for Photoshop. Treat them as shared until a host build proves one of them fixed. Read \`references/uxp-document.md\` in the skill.
 
-\`uxp-compat.js\` is the first script in \`index.html\`. Leave it there, before the bundle. It stubs IntersectionObserver and ResizeObserver (each instance has \`_observer\`), MutationObserver, NodeFilter, createTreeWalker, missing HTML* constructors, ownerDocument, defaultView, and rewrites \`currentColor\` plus unitless SVG width and height.
+\`uxp-compat.js\` is the first script in \`index.html\`. Leave it there, before the bundle. The generated guard protects React boot on legacy User Timing implementations, stubs IntersectionObserver and ResizeObserver (each instance has \`_observer\`), MutationObserver, NodeFilter, createTreeWalker, missing HTML* constructors, ownerDocument, defaultView, normalizes unitless SVG width and height, and gives SVG shapes their inherited paint explicitly.
 
 Do not emit \`<button>\` for app chrome. The host can draw its own skin on a button and ignore Tailwind. Use \`<div role="button">\`. Radix tabs, selects, and switches still emit buttons. Treat those as unsafe on every host.
 
 Do not emit Radix Dialog, Popper, tooltip observers, or react-remove-scroll. A dialog is an absolute layer inside the panel: \`position: absolute; top: 0; left: 0; width: 100%; height: 100%\` for the scrim, and a card that is not the full height. Do not use \`inset\` or \`bottom\` as the only way to fill the panel. The app frame is \`position: relative; height: 100%; overflow: hidden\`.
 
-When the project uses Tailwind, set \`important: true\` and add \`require("./uxp-tailwind.cjs")\` to plugins. The UXP document ignores \`gap\`, does not match \`.mb-1\\\\.5\`, and drops \`rgb(var(--token) / alpha)\`. \`text-transform\` is documented as unsupported. The plugin writes \`[class~="mb-1.5"]\`, turns gap and space-y into child margins in pixels, and paints hex colors.
+When the project uses Tailwind, set \`important: true\` and add the generated spacing plugin to Tailwind v3. A guided project uses \`require("./migration/uxp-tailwind.cjs")\` from its root config. A standalone Bolt port uses \`require("./uxp-tailwind.cjs")\` from the \`bolt/\` config. The UXP document ignores \`gap\`, does not match \`.mb-1\\\\.5\`, and drops \`rgb(var(--token) / alpha)\`. \`text-transform\` is documented as unsupported. The plugin writes \`[class~="mb-1.5"]\`, converts standard flex gaps and space utilities to pixel margins, and restores escaped decimal size utilities. For other widths, grid gaps, and arbitrary sizes, port the actual values to native-compatible styles and verify layout. Convert incompatible color expressions to source-derived colors for each theme.
 
-Review the native panel rendering checks in the skill's UXP document reference. Compare the actual source screens in the Adobe host at the same width, theme, and state. Check icon paint, text clipping, overlay stacking and scrolling, keyboard behavior, and selected and disabled styles where applicable. For affected native fields beneath overlays, preserve layout and value while the field is hidden, then restore it on close. Record host checks that could not be run.
+Review the native panel rendering checks in the skill's UXP document reference. Compare at the source minimum and preferred panel widths with the same theme and state. If the developer opts into Adobe app testing, repeat the comparison in the target host. Check icon paint, text clipping, overlay stacking and scrolling, keyboard behavior, and selected and disabled styles where applicable. If a native field still paints through a dialog after hiding its parent, unmount the field itself while the dialog is open. Hold its draft and layout in the parent and restore the node and focus on close. Put wrapped descriptions in the scrollable body above the tabs if the header clips them. Record host checks that could not be run.
 
-After the build, run \`node patch-react-doc.mjs <bundle>\`. React's \`nodeType === 9 ? node : node.ownerDocument\` throws when ownerDocument is missing. \`validate-uxp.mjs\` printing OK does not mean a click survives.
+${ui === "bolt-react" ? "After building React, apply the generated document lookup patch with \`node migration/patch-react-doc.mjs <bundle>\` from the guided project root, or \`node patch-react-doc.mjs <bundle>\` from \`bolt/\` in a standalone port. It covers React’s \`ownerDocument\` helper. If the helper shape has changed, verify startup in Adobe before modifying the bundle." : "Build and open the panel in Adobe to exercise the native document."}
 
 Spectrum \`sp-textfield\`, \`sp-picker\`, and \`sp-menu-item\` can expose \`value\` as a getter. Set \`value\` and \`selected\` with \`setAttribute\`. Adobe documents the same rule for \`select\` and \`option\`.
 
@@ -216,7 +248,7 @@ This is a pure UXP ${ui} plugin. There is no WebView folder and index.html has n
 
 Do not drop a visible control.
 
-Clone the CEP screens in \`cep-src/\` into \`src/\`. Same regions, labels, prompts, empty states, menus, chips, composers, and actions. Spectrum widgets may replace a control the user asked to restyle. They are not a reason to delete credits, history, a model menu, suggestion cards, or the composer.
+Clone the CEP screens from \`migration/cep-src/\` for a guided project or \`bolt/cep-src/\` for a standalone port into \`src/\`. Same regions, labels, prompts, empty states, menus, chips, composers, and actions. Spectrum widgets may replace a control the user asked to restyle. They are not a reason to delete credits, history, a model menu, suggestion cards, or the composer.
 
 If a click cannot run in UXP (ExtendScript, a spawned process, or a listening port), keep the control. The click returns the old error string. Do not rewrite prompt copy so the action only "describes" the edit.
 
@@ -292,8 +324,8 @@ function writeNative(scan, decision, out, panels) {
   fs.writeFileSync(compat, readRuntime("premiere-compat.js"));
   const entry = path.join(out, "cep-to-uxp-entry.js");
   fs.writeFileSync(entry, renderNativeEntry(panels, decision.flyoutItems));
-  for (const panel of panels) {
-    const htmlPath = path.join(out, panel.mainPath);
+  for (const mainPath of new Set(panels.map((panel) => panel.mainPath))) {
+    const htmlPath = path.join(out, mainPath);
     if (!fs.existsSync(htmlPath)) continue;
     const html = fs.readFileSync(htmlPath, "utf8");
     const sources = [relativeUrl(htmlPath, compat), relativeUrl(htmlPath, entry)];
@@ -378,15 +410,34 @@ function prepareOut(out, force) {
   fs.mkdirSync(out, { recursive: true });
 }
 
+export function assertSafeDestination(scan, out) {
+  for (const source of [scan.input, scan.layers?.projectRoot, ...(scan.layers?.sourceRoots || [])]) {
+    if (source) assertSeparate(source, out);
+  }
+}
+
+function physicalPath(file) {
+  try {
+    return fs.realpathSync(file);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    // A dangling link is not a destination that can be safely created.
+    if (fs.lstatSync(file, { throwIfNoEntry: false })) throw error;
+    return path.join(physicalPath(path.dirname(file)), path.basename(file));
+  }
+}
+
 function assertSeparate(input, out) {
-  if (overlaps(input, out) || overlaps(out, input)) {
-    throw new Error("The output folder must not be inside the CEP folder, or the other way around.");
+  for (const [source, target] of [[input, out], [physicalPath(input), physicalPath(out)]]) {
+    if (overlaps(source, target) || overlaps(target, source)) {
+      throw new Error("Choose a separate output folder outside the entire CEP project.");
+    }
   }
 }
 
 function overlaps(parent, child) {
-  const relative = path.relative(path.resolve(parent), path.resolve(child));
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  const relative = path.relative(parent, child);
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
 export function sanitizeId(id, fallback) {

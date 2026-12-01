@@ -1,6 +1,5 @@
-// Premiere ignores gap, drops escaped Tailwind selectors such as .mb-1\.5,
-// and drops rgb(var(--token) / alpha). Require this from tailwind.config.js
-// and set important: true.
+// Native UXP can ignore gap and escaped selectors such as .mb-1\.5.
+// Register these rules in the native port's Tailwind v3 configuration.
 
 function px(value) {
   if (typeof value !== "string") return null;
@@ -39,50 +38,34 @@ module.exports = function premiereTailwind({ addUtilities, theme }) {
       box("pb", "paddingBottom");
       box("pl", "paddingLeft");
     }
-    rules[`${attr(`gap-${key}`)} > * + *`] = { marginLeft: mark(size) };
-    rules[`[class~="flex-col"]${attr(`gap-${key}`)} > * + *`] = {
-      marginLeft: "0 !important",
-      marginTop: mark(size)
-    };
-    rules[`[class~="flex-wrap"]${attr(`gap-${key}`)} > *`] = {
-      marginRight: mark(size),
-      marginBottom: mark(size)
-    };
-    rules[`[class~="flex-wrap"]${attr(`gap-${key}`)} > * + *`] = {
-      marginLeft: "0 !important",
-      marginTop: "0 !important"
-    };
+    const gap = attr(`gap-${key}`);
+    // Use the same single margin fallback in the browser comparison. A real
+    // gap plus the synthetic margin would double the spacing there.
+    rules[`[class~="flex"]${gap}, [class~="inline-flex"]${gap}`] = { gap: mark("0") };
+    rules[`[class~="flex"]${gap} > * + *, [class~="inline-flex"]${gap} > * + *`] = { marginLeft: mark(size) };
+    rules[`[class~="flex-col"]${gap} > * + *`] = { marginLeft: mark("0"), marginTop: mark(size) };
+    rules[`[class~="flex-row-reverse"]${gap} > * + *`] = { marginLeft: mark("0"), marginRight: mark(size) };
+    rules[`[class~="flex-col-reverse"]${gap} > * + *`] = { marginLeft: mark("0"), marginBottom: mark(size) };
+    rules[`[class~="flex-wrap"]${gap} > *`] = { marginRight: mark(size), marginBottom: mark(size) };
+    rules[`[class~="flex-wrap"]${gap} > * + *`] = { marginLeft: mark("0"), marginTop: mark("0") };
     rules[`${attr(`space-y-${key}`)} > * + *`] = { marginTop: mark(size) };
     rules[`${attr(`space-x-${key}`)} > * + *`] = { marginLeft: mark(size) };
   }
 
-  const paint = {
-    "text-ink": { color: "#e2e2e2" },
-    "text-muted": { color: "#929292" },
-    "text-faint": { color: "#686868" },
-    "text-white": { color: "#ffffff" },
-    "text-xs": { fontSize: "11px", lineHeight: "16px" },
-    "text-sm": { fontSize: "12px", lineHeight: "18px" },
-    "font-medium": { fontWeight: "500" },
-    "font-mono": { fontFamily: "Menlo, Consolas, monospace" },
-    uppercase: { textTransform: "uppercase", letterSpacing: "0.4px" },
-    "bg-panel": { backgroundColor: "#181818" },
-    "bg-surface": { backgroundColor: "#202020" },
-    "bg-elevated": { backgroundColor: "#2a2a2a" }
+  const dimensions = {
+    w: "width",
+    h: "height",
+    "min-w": "minWidth",
+    "min-h": "minHeight",
+    "max-w": "maxWidth",
+    "max-h": "maxHeight"
   };
-  for (const [paintName, declarations] of Object.entries(paint)) {
-    const marked = {};
-    for (const [prop, value] of Object.entries(declarations)) marked[prop] = mark(value);
-    rules[attr(paintName)] = marked;
+  for (const [utility, property] of Object.entries(dimensions)) {
+    for (const [key, raw] of Object.entries(theme(property) || {})) {
+      if (!key.includes(".")) continue;
+      const size = px(raw);
+      if (size) rules[attr(`${utility}-${key}`)] = { [property]: mark(size) };
+    }
   }
-  rules["input, textarea, select"] = {
-    appearance: "none !important",
-    backgroundColor: "#2a2a2a !important",
-    color: "#e2e2e2 !important",
-    border: "1px solid #3a3a3a !important",
-    borderRadius: "4px !important",
-    boxShadow: "none !important",
-    outline: "none !important"
-  };
   addUtilities(rules);
 };

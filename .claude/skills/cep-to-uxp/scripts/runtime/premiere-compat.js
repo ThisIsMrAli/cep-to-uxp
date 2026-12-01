@@ -1,4 +1,8 @@
 (function () {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (globalThis.__cepToUxpDocumentGuard) return;
+  globalThis.__cepToUxpDocumentGuard = true;
+
   // React supplies User Timing options. Older UXP treats them as a mark name.
   if (typeof performance !== "undefined" && typeof performance.measure === "function") {
     var timing = performance;
@@ -14,11 +18,15 @@
         // This measurement only feeds React's profiling timeline.
       }
     };
-    Object.defineProperty(timing, "measure", {
-      configurable: true,
-      writable: true,
-      value: compatibleMeasure
-    });
+    try {
+      Object.defineProperty(timing, "measure", {
+        configurable: true,
+        writable: true,
+        value: compatibleMeasure
+      });
+    } catch (error) {
+      // Leave the host method in place when it is not configurable.
+    }
   }
 
   function SilentObserver() {
@@ -227,11 +235,112 @@
 
   if (window.Element && Element.prototype.setAttribute) {
     var setAttribute = Element.prototype.setAttribute;
+    var removeAttribute = Element.prototype.removeAttribute;
+    var svgNamespace = "http://www.w3.org/2000/svg";
+    var paintNames = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"];
+    var explicitPaint = new WeakMap();
+    var shapes = /^(path|circle|ellipse|line|rect|polygon|polyline|text|use)$/i;
+
+    function svgTag(node) {
+      return node && (node.localName || node.tagName || "").toLowerCase();
+    }
+
+    function iconRoot(node) {
+      var root = null;
+      while (node && node.nodeType === 1) {
+        if (svgTag(node) === "svg") root = node;
+        if (node.namespaceURI && node.namespaceURI !== svgNamespace) break;
+        node = node.parentNode;
+      }
+      return root;
+    }
+
+    function iconColor(node) {
+      // Resolve currentColor from the icon's own theme and component styles.
+      var color;
+      try { color = window.getComputedStyle(node).color; } catch (error) { /* Older UXP. */ }
+      if (color && color.toLowerCase() !== "currentcolor") return color;
+      var theme = document.documentElement && document.documentElement.getAttribute("data-host-theme");
+      return theme && /^light/i.test(theme) ? "#444444" : "#d8d8d8";
+    }
+
+    function materializePaint(node, inherited) {
+      var paint = explicitPaint.get(node);
+      if (!paint) {
+        paint = {};
+        for (var i = 0; i < paintNames.length; i += 1) {
+          paint[paintNames[i]] = node.getAttribute(paintNames[i]);
+        }
+        explicitPaint.set(node, paint);
+      }
+      var effective = {};
+      for (var j = 0; j < paintNames.length; j += 1) {
+        var attr = paintNames[j];
+        var value = paint[attr] || inherited[attr];
+        if (value) {
+          effective[attr] = value;
+          var current = /^currentColor$/i.test(value) ? iconColor(node) : value;
+          if (node.getAttribute(attr) !== current) setAttribute.call(node, attr, current);
+        } else if (node.getAttribute(attr) != null) {
+          removeAttribute.call(node, attr);
+        }
+      }
+      for (var k = 0; node.children && k < node.children.length; k += 1) {
+        var child = node.children[k];
+        var tag = svgTag(child);
+        if (tag === "g" || tag === "svg" || shapes.test(tag)) materializePaint(child, effective);
+      }
+    }
+
+    function paintAddedIcons(parent, child) {
+      var icon = iconRoot(parent);
+      if (icon) {
+        materializePaint(icon, {});
+      } else if (svgTag(child) === "svg") {
+        materializePaint(child, {});
+      } else if (child && child.querySelectorAll) {
+        var icons = child.querySelectorAll("svg");
+        for (var i = 0; i < icons.length; i += 1) materializePaint(icons[i], {});
+      }
+    }
+
     Element.prototype.setAttribute = function (attr, value) {
-      if ((attr === "stroke" || attr === "fill") && value === "currentColor") value = "#d8d8d8";
-      if ((attr === "width" || attr === "height") && /^[\d.]+$/.test(String(value))) value = String(value) + "px";
-      return setAttribute.call(this, attr, value);
+      var svg = this.namespaceURI === svgNamespace || svgTag(this) === "svg";
+      if (svgTag(this) === "svg" && (attr === "width" || attr === "height") && /^\d+(?:\.\d+)?$/.test(String(value))) {
+        value = String(value) + "px";
+      }
+      var result = setAttribute.call(this, attr, value);
+      var paint = explicitPaint.get(this);
+      if (paint && paintNames.indexOf(attr) !== -1) paint[attr] = String(value);
+      if (svg && (attr === "class" || attr === "style" || attr === "color" || paintNames.indexOf(attr) !== -1)) {
+        var icon = iconRoot(this);
+        if (icon) materializePaint(icon, {});
+      }
+      return result;
     };
+    Element.prototype.removeAttribute = function (attr) {
+      var result = removeAttribute.call(this, attr);
+      var paint = explicitPaint.get(this);
+      if (paint && paintNames.indexOf(attr) !== -1) {
+        paint[attr] = null;
+        var icon = iconRoot(this);
+        if (icon) materializePaint(icon, {});
+      }
+      return result;
+    };
+
+    function wrapInsertion(method) {
+      var insert = nodeProto && nodeProto[method];
+      if (typeof insert !== "function") return;
+      nodeProto[method] = function (child) {
+        var result = insert.apply(this, arguments);
+        paintAddedIcons(this, child);
+        return result;
+      };
+    }
+    wrapInsertion("appendChild");
+    wrapInsertion("insertBefore");
+    document.addEventListener("DOMContentLoaded", function () { paintAddedIcons(null, document); });
   }
 
   try {
@@ -265,5 +374,76 @@
     } catch (defineError) {
       window.localStorage = store;
     }
+  }
+
+  // UXP has no TextEncoder or TextDecoder. Packages such as qrcode call them.
+  function utf8Encode(input) {
+    var text = String(input);
+    var bytes = [];
+    var i;
+    for (i = 0; i < text.length; i += 1) {
+      var code = text.charCodeAt(i);
+      if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+        var next = text.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          code = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+          i += 1;
+        }
+      }
+      if (code < 0x80) bytes.push(code);
+      else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+      else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+      else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 0x3f), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    }
+    return new Uint8Array(bytes);
+  }
+
+  function utf8Decode(input) {
+    var bytes = input ? new Uint8Array(input.buffer || input, input.byteOffset || 0, input.byteLength != null ? input.byteLength : input.length) : new Uint8Array();
+    var out = "";
+    var i = 0;
+    while (i < bytes.length) {
+      var b = bytes[i];
+      i += 1;
+      var point;
+      if (b < 0x80) point = b;
+      else if (b < 0xe0) {
+        point = ((b & 0x1f) << 6) | (bytes[i] & 0x3f);
+        i += 1;
+      } else if (b < 0xf0) {
+        point = ((b & 0x0f) << 12) | ((bytes[i] & 0x3f) << 6) | (bytes[i + 1] & 0x3f);
+        i += 2;
+      } else {
+        point = ((b & 0x07) << 18) | ((bytes[i] & 0x3f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f);
+        i += 3;
+      }
+      if (point > 0xffff) {
+        point -= 0x10000;
+        out += String.fromCharCode(0xd800 + (point >> 10), 0xdc00 + (point & 0x3ff));
+      } else out += String.fromCharCode(point);
+    }
+    return out;
+  }
+
+  // A bare `new TextEncoder()` throws in UXP even after `window.TextEncoder = ...`
+  // when the package runs inside a module. Publish the name on every global object.
+  var root = typeof globalThis !== "undefined" ? globalThis : window;
+  if (typeof root.TextEncoder !== "function") {
+    function Encoder() {}
+    Encoder.prototype.encode = function (input) { return utf8Encode(input); };
+    Encoder.prototype.encodeInto = function (input, dest) {
+      var encoded = utf8Encode(input);
+      var written = Math.min(encoded.length, dest.length);
+      dest.set(encoded.subarray(0, written));
+      return { read: String(input).length, written: written };
+    };
+    root.TextEncoder = Encoder;
+    try { window.TextEncoder = Encoder; } catch (error) { /* window may be frozen */ }
+  }
+  if (typeof root.TextDecoder !== "function") {
+    function Decoder() {}
+    Decoder.prototype.decode = function (input) { return utf8Decode(input); };
+    root.TextDecoder = Decoder;
+    try { window.TextDecoder = Decoder; } catch (error) { /* window may be frozen */ }
   }
 })();

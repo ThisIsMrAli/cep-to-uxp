@@ -42,9 +42,10 @@ These crashed a real Premiere panel. They are not called out on the known-issues
 | No `createTreeWalker` | `Document.prototype.createTreeWalker`. |
 | `NodeFilter is not defined` | `SHOW_ELEMENT` and the filter constants. |
 | `ownerDocument` missing, then `createElement` of `undefined` | `uxp-compat.js` plus `patch-react-doc.mjs` after the bundle build. |
-| Lucide `currentColor` paints nothing | `setAttribute` rewrites `stroke` and `fill` to `#d8d8d8`. |
+| SVG icons lose inherited paint | The guard materializes inherited SVG paint on rendered shapes. Verify state-specific and theme colors against CEP. |
 | `<button>` gets a host skin and Tailwind loses | Use `<div role="button">` for app chrome. |
-| `gap`, escaped `.mb-1\.5`, and `rgb(var(--token) / alpha)` do not paint | `uxp-tailwind.cjs` with `important: true`. |
+| Flex `gap` and escaped selectors such as `.mb-1\.5` and `.min-w-2\.5` can fail | With Tailwind v3, use `uxp-tailwind.cjs` and `important: true`. Port arbitrary dimensions and layouts using explicit native-compatible rules. |
+| `rgb(var(--token) / alpha)` does not paint | Use concrete colors derived from the original theme tokens. Validate all themes and interactive states. |
 | Radix Dialog, tooltip, and `react-remove-scroll` | Do not mount them. A dialog is an absolute layer inside the panel. |
 
 There is no public per-app matrix for these rows. Do not invent one. When a panel is loaded in a second host, record which row still crashes and update this file.
@@ -53,7 +54,9 @@ There is no public per-app matrix for these rows. Do not invent one. When a pane
 
 Use these checks for the controls present in the source extension. The rendering failures below were observed in Premiere. Confirm their applicability in the target host before introducing a workaround.
 
+- **Dimensions and spacing.** Preserve the CEP manifest minimum and preferred sizes and record both comparison viewports. Compare docked and floating layouts at the narrow and usual widths. Check each component’s minimum dimensions, padding, line height, row and column spacing, and scroll regions. Verify arbitrary sizes, grid gaps, flex wrapping, and custom breakpoints with native-compatible styles and the source values.
 - **Icons.** Compare outline and filled icons against the source on supported themes, including selected and disabled states. UXP may drop paint inherited from an SVG root even after replacing currentColor. Set concrete stroke, stroke width, and fill on each affected shape. Preserve intentional fills, theme colors, and per-shape overrides.
 - **Text controls.** Test empty, populated, and multiline states at the narrow supported width. Use explicit line height and a border-box minimum height that includes content, padding, and borders. If auto-sizing, reset to the minimum before measuring and clamp the measured size to the supported range. Keep adjacent controls in normal flow and confirm overflowing content can still scroll.
-- **Overlays.** Check dialogs and menus over populated fields. If UXP paints a native field above an overlay, hide or unmount the affected field while the overlay is open. Preserve its layout space and value. Disable background interaction, keep the overlay content scrollable, and restore the field and focus on close.
+- **Overlays.** Check dialogs and menus over populated fields at the minimum panel width in Adobe. A native input or textarea may paint through an overlay even when its ancestor is hidden with CSS. If it does, unmount the field itself while the overlay is open. Keep its draft value in the parent component and restore the field, layout and focus on close. Check that multiline descriptions have room above tabs and scrollable content. A passing browser preview cannot show native field paint order.
+- **Root colors.** A CEP page may inherit its foreground and canvas from the browser, while UXP inherits the Adobe host theme. For “Match CEP styling,” compare the computed text color and the visible background of both root documents. When the CEP colors are implicit, set the measured colors on the port's root or use equivalent theme tokens when the source follows the host theme. Check contrast in the affected states.
 - **State and affordances.** Compare selected, disabled, and error states. Use explicit supported styles when a utility or inherited style fails to render. If replacing a native button with a role-based element, preserve an accessible name, focus, Enter and Space activation, and disabled behavior.

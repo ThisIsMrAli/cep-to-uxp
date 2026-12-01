@@ -84,3 +84,23 @@ export function mergeDocFacts(pages) {
   }
   return { apps: [...apps].sort(), limits: [...limits].sort(), ...flags };
 }
+
+export const HOST_DOC_PAGES = {
+  PS: [
+    { id: "photoshop-api", url: "https://developer.adobe.com/photoshop/uxp/ps_reference/", required: true, marker: /executeAsModal/i },
+    { id: "photoshop-modal", url: "https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/executeasmodal" }
+  ],
+  ID: [
+    { id: "indesign-api", url: "https://developer.adobe.com/indesign/uxp/resources/fundamentals/dom-versioning/", required: true, marker: /InDesign DOM/i },
+    { id: "indesign-overview", url: "https://developer.adobe.com/indesign/uxp/" }
+  ],
+  premierepro: [
+    { id: "premiere-api", url: "https://developer.adobe.com/premiere-pro/uxp/ppro_reference/", required: true, marker: /getActiveProject/i },
+    { id: "premiere-project", url: "https://developer.adobe.com/premiere-pro/uxp/ppro-reference/classes/project/" },
+    { id: "premiere-sequence", url: "https://developer.adobe.com/premiere-pro/uxp/ppro-reference/classes/sequence/" }
+  ],
+  ame: [
+    { id: "media-encoder-api", url: "https://developer.adobe.com/media-encoder/uxp/media-encoder-api/", required: true, marker: /Media Encoder API/i },
+    { id: "media-encoder-overview", url: "https://developer.adobe.com/media-encoder/uxp/" }
+  ]
+};

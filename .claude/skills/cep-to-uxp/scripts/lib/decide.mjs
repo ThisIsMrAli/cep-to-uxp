@@ -28,7 +28,15 @@ export function suggestUi(scan) {
     return "bolt-react";
   }
   if (frameworks.length > 0) return "bolt-react";
-  return "native";
+  return scan.languages?.includes("typescript") ? "native-ts" : "native";
+}
+
+export function webviewGuidance(scan) {
+  const packages = scan.browserLibs || [];
+  if (!packages.length) return "Consider this only if a specific screen needs browser APIs unavailable in Adobe’s native UXP document.";
+  const names = packages.slice(0, 4).join(", ");
+  const more = packages.length > 4 ? ` and ${packages.length - 4} more` : "";
+  return `The scan found browser-oriented UI packages (${names}${more}). Check whether their controls can be replaced natively. Consider a WebView if a required screen depends on browser behavior that cannot be reproduced in UXP. CEP bridges, ExtendScript and Node still need to be ported.`;
 }
 
 export function decide(scan, options = {}) {
@@ -137,6 +145,9 @@ export function decide(scan, options = {}) {
   if (options.strategy && options.strategy !== "auto" && options.strategy !== strategy) {
     add(`Automatic strategy was ${strategy}. --strategy ${options.strategy} overrides it.`);
     strategy = options.strategy;
+    if (strategy === "native") {
+      reasons.splice(0, reasons.length, "The selected UI renders in native UXP. Port CEP and ExtendScript actions to the selected host's APIs.");
+    }
   }
 
   let hosts = supported;

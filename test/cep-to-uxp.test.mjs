@@ -6,16 +6,18 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import { JSDOM } from "jsdom";
 import { classifyDomain, extractOrigins, withCompanionOrigins } from "../.claude/skills/cep-to-uxp/scripts/lib/domains.mjs";
 import { buildCoverage } from "../.claude/skills/cep-to-uxp/scripts/lib/coverage.mjs";
 import { extractDocFacts, mergeDocFacts } from "../.claude/skills/cep-to-uxp/scripts/lib/docs.mjs";
 import { mapCepHost } from "../.claude/skills/cep-to-uxp/scripts/lib/hosts.mjs";
 import { extractEvalScripts, extractEvalTsNames, extractFlyoutItems, frameworksFromSource, FRAMEWORK_PACKAGES, collectProcessCalls, processNeedsHybrid, scanCep } from "../.claude/skills/cep-to-uxp/scripts/lib/scan.mjs";
-import { selectManifestIcons } from "../.claude/skills/cep-to-uxp/scripts/lib/generate.mjs";
+import { readRuntime, selectManifestIcons } from "../.claude/skills/cep-to-uxp/scripts/lib/generate.mjs";
 import { detectBuild } from "../.claude/skills/cep-to-uxp/scripts/lib/layers.mjs";
 import { convertCep } from "../.claude/skills/cep-to-uxp/scripts/lib/convert.mjs";
 import { missingLabels, visibleStrings } from "../.claude/skills/cep-to-uxp/scripts/lib/inventory.mjs";
 import { suggestUi } from "../.claude/skills/cep-to-uxp/scripts/lib/decide.mjs";
+import { prepareStarter } from "../.claude/skills/cep-to-uxp/scripts/lib/starter.mjs";
 import { validatePlugin } from "../.claude/skills/cep-to-uxp/scripts/lib/validate.mjs";
 
 const require = createRequire(import.meta.url);
@@ -414,11 +416,82 @@ test("a Premiere bolt port ships the compat script and names the load folder", (
   assert.equal(validatePlugin(out).ok, true, validatePlugin(out).errors.join("\n"));
 });
 
+test("the Bolt starter and converter share the legacy User Timing guard and preserve SVG paint", () => {
+  const project = fs.mkdtempSync(path.join(temp, "bolt-guard-"));
+  fs.mkdirSync(path.join(project, "src"));
+  prepareStarter(project, { framework: "react" });
+  const guard = readRuntime("premiere-compat.js").toString("utf8");
+  assert.equal(fs.readFileSync(path.join(project, "public/uxp-compat.js"), "utf8"), guard);
+  assert.equal(fs.readFileSync(path.join(project, "src/uxp-guard.js"), "utf8"), guard);
+
+  const { window } = new JSDOM(
+    `<main style="color:#247bdd">
+      <svg stroke="currentColor" stroke-width="2" fill="none">
+        <g stroke-linecap="round"><path id="line"></path><circle id="dot" fill="#e44444"></circle></g>
+      </svg>
+    </main>`,
+    { runScripts: "outside-only" }
+  );
+  try {
+    const { document, performance } = window;
+    performance.measure = (_name, start) => {
+      if (start === "valid") return "measured";
+      if (start?.start === "bad-type") throw new TypeError("Invalid argument");
+      throw new window.DOMException("Unknown mark", "NotFoundError");
+    };
+    window.eval(guard);
+    const measure = performance.measure;
+    window.eval(guard);
+    assert.equal(performance.measure, measure);
+    assert.equal(performance.measure("legacy", "valid"), "measured");
+    assert.equal(performance.measure("react", { start: 100 }), undefined);
+    assert.throws(() => performance.measure("react", { start: "bad-type" }), /Invalid argument/);
+    assert.throws(() => performance.measure("legacy", "unknown"), /Unknown mark/);
+    document.dispatchEvent(new window.Event("DOMContentLoaded"));
+    const line = document.getElementById("line");
+    const dot = document.getElementById("dot");
+    const svg = document.querySelector("svg");
+    assert.equal(line.getAttribute("stroke"), "rgb(36, 123, 221)");
+    assert.equal(line.getAttribute("fill"), "none");
+    assert.equal(line.getAttribute("stroke-width"), "2");
+    assert.equal(line.getAttribute("stroke-linecap"), "round");
+    assert.equal(dot.getAttribute("fill"), "#e44444");
+    svg.setAttribute("style", "color:#abcdef");
+    assert.equal(line.getAttribute("stroke"), "rgb(171, 205, 239)");
+    line.setAttribute("stroke", "#000111");
+    svg.setAttribute("stroke", "#55c0ff");
+    assert.equal(line.getAttribute("stroke"), "#000111");
+    const added = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    svg.appendChild(added);
+    assert.equal(added.getAttribute("stroke"), "#55c0ff");
+    svg.removeAttribute("stroke");
+    assert.equal(added.hasAttribute("stroke"), false);
+    assert.equal(line.getAttribute("stroke"), "#000111");
+    line.removeAttribute("stroke");
+    assert.equal(line.hasAttribute("stroke"), false);
+    assert.equal(dot.getAttribute("fill"), "#e44444");
+  } finally {
+    window.close();
+  }
+});
+
+test("Tailwind spacing keeps source dimensions and applies flex gap once", () => {
+  const spacingPlugin = require("../.claude/skills/cep-to-uxp/scripts/runtime/premiere-tailwind.cjs");
+  const theme = { spacing: { "1.5": "0.375rem" }, minWidth: { "2.5": "0.625rem" } };
+  let rules;
+  spacingPlugin({ theme: (key) => theme[key], addUtilities: (utilities) => { rules = utilities; } });
+  assert.equal(rules['[class~="min-w-2.5"]'].minWidth, "10px !important");
+  assert.equal(rules['[class~="mb-1.5"]'].marginBottom, "6px !important");
+  assert.equal(rules['[class~="flex"][class~="gap-1.5"], [class~="inline-flex"][class~="gap-1.5"]'].gap, "0 !important");
+  assert.equal(rules['[class~="flex-col"][class~="gap-1.5"] > * + *'].marginTop, "6px !important");
+  assert.equal(rules['[class~="text-ink"]'], undefined);
+});
+
 test("bolt-react is a pure UXP port and does not write a WebView", () => {
   const out = path.join(temp, "bolt");
   const result = convertCep({ input: fixture("vanilla-js"), out, force: true, ui: "bolt-react" });
   assert.equal(result.report.ui, "bolt-react");
-  assert.equal(result.report.strategy, "webview");
+  assert.equal(result.report.strategy, "native");
   assert.equal(fs.existsSync(path.join(out, "webview")), false);
   assert.equal(fs.readFileSync(path.join(out, "index.html"), "utf8").includes("<webview"), false);
   assert.equal(result.report.decision.permissions.webview, undefined);
@@ -431,6 +504,27 @@ test("bolt-react is a pure UXP port and does not write a WebView", () => {
   assert.ok(pkg.dependencies.react);
   assert.match(fs.readFileSync(path.join(out, "MIGRATION.md"), "utf8"), /bolt-react/);
   assert.equal(validatePlugin(out).ok, true, validatePlugin(out).errors.join("\n"));
+});
+
+test("React document patch supports both the minified and current Bolt build helpers", () => {
+  const file = path.join(temp, "react-document-lookup.js");
+  fs.writeFileSync(file, `function old(t){return t.nodeType===9?t:t.ownerDocument}
+function getOwnerDocumentFromRootContainer(rootContainerElement) {
+  return 9 === rootContainerElement.nodeType ? rootContainerElement : rootContainerElement.ownerDocument;
+}`);
+  const patch = path.join(skill, "scripts/runtime/patch-react-doc.mjs");
+  const run = () => spawnSync(process.execPath, [patch, file], { encoding: "utf8" });
+  assert.equal(run().status, 0);
+  const patched = fs.readFileSync(file, "utf8");
+  const document = { createElement() {} };
+  const realOwner = { createElement() {} };
+  const context = vm.createContext({ document, realOwner });
+  vm.runInContext(patched, context);
+  assert.equal(vm.runInContext("old(null)", context), document);
+  assert.equal(vm.runInContext("getOwnerDocumentFromRootContainer({})", context), document);
+  assert.equal(vm.runInContext("getOwnerDocumentFromRootContainer({ ownerDocument: realOwner })", context), realOwner);
+  assert.equal(run().status, 0);
+  assert.equal(fs.readFileSync(file, "utf8"), patched);
 });
 
 test("a modal CEP extension becomes a Spectrum UXP command", () => {

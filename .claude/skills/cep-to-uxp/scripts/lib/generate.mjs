@@ -518,7 +518,16 @@ function iconEntries(extension, outDir, prefix) {
 }
 
 export function renderManifest(scan, decision, outDir, uiPrefix, main = "index.html") {
-  const icons = scan.extensions.flatMap((extension) => iconEntries(extension, outDir, uiPrefix));
+  const icons = [];
+  const rootThemes = new Set();
+  for (const extension of scan.extensions) {
+    for (const icon of iconEntries(extension, outDir, uiPrefix)) {
+      const theme = icon.theme.filter((name) => !rootThemes.has(name));
+      if (!theme.length) continue;
+      for (const name of theme) rootThemes.add(name);
+      icons.push({ ...icon, theme });
+    }
+  }
   const manifest = {
     manifestVersion: 5,
     id: scan.bundle.id,
@@ -676,15 +685,21 @@ function retargetLines(scan, decision, extras) {
   const layers = scan.layers;
   if (!layers || decision.strategy === "blocked") return [];
   const ui = extras.ui;
-  if (ui === "native" || (typeof ui === "string" && ui.startsWith("bolt-"))) {
-    return [
-      "## UI path",
-      ui === "native"
-        ? "This plugin is native UXP HTML. There is no WebView. Clone the CEP screens into the UXP document. Do not drop a visible control. A leftover `new CSInterface()` throws."
-        : `This plugin uses ${ui}. Clone the CEP screens from \`bolt/cep-src\` into \`bolt/src\`. Same regions, labels, prompts, and controls. There is no WebView product. Do not drop a visible control. If a handler cannot run, keep the control and return the old error string.`,
-      ""
-    ];
-  }
+  if (ui === "native-ts") return [
+    "## UI path",
+    "This plugin uses native UXP HTML and TypeScript. Port the CEP behavior into `uxp-src/panel.ts` and build it with `npm run build`. The native page loads `uxp-panel.js`. Replace the copied CEP startup scripts and bridge calls before testing.",
+    ""
+  ];
+  if (ui?.startsWith("bolt-")) return [
+    "## UI path",
+    `This plugin uses ${ui} and renders directly in native UXP. Use the port guide to preserve the original regions, labels, prompts, and controls.`,
+    ""
+  ];
+  if (decision.strategy === "native") return [
+    "## UI path",
+    "This plugin renders native UXP HTML. Preserve the original screens, labels and controls. Replace the copied CEP startup scripts and bridge calls before testing.",
+    ""
+  ];
   if (layers.layout === "build-only") {
     return [
       "## WebView",
@@ -712,13 +727,17 @@ function retargetLines(scan, decision, extras) {
 export function renderMigration(scan, decision, extras) {
   const coverage = buildCoverage(scan);
   const uncovered = uncoveredItems(coverage);
-  const bolt = extras.ui && String(extras.ui).startsWith("bolt-");
+  const bolt = extras.ui?.startsWith("bolt-");
+  const native = bolt || decision.strategy === "native";
+  const guidedBolt = bolt && extras.guided;
   const lines = [
     `# ${scan.bundle.name} → UXP`,
     "",
     "## Load this folder",
-    "Open the folder that contains this file and `index.html` in the UXP Developer Tool.",
-    ...(bolt
+    guidedBolt
+      ? "Run the original Bolt build from the project root and open the generated folder containing `manifest.json` with UXP Developer Tools."
+      : "Open the folder that contains this file and `index.html` in UXP Developer Tools.",
+    ...(bolt && !guidedBolt
       ? ["Do not load `bolt/`. That directory is the UI source. `bolt/uxp.config.ts` is not the plugin manifest."]
       : []),
     "",
@@ -750,18 +769,28 @@ export function renderMigration(scan, decision, extras) {
     JSON.stringify(decision.permissions, null, 2),
     "```",
     "",
-    "URL literals were copied into WebView domains. Remove origins that are only opened in the system browser.",
+    native
+      ? "Review each host permission against the ported actions before packaging."
+      : "URL literals were copied into WebView domains. Remove origins that are only opened in the system browser.",
     decision.hosts.length > 1
       ? "A packaged .ccx can target one host. The manifest uses an array, which is for the UXP Developer Tool only. Split it before distribution."
       : "Distribution uses one host object, which this manifest already does.",
     "",
-    ...(extras.ui && String(extras.ui).startsWith("bolt-")
+    ...(guidedBolt
+      ? [
+          "## Bolt project",
+          "The Bolt project is at the root. Read `migration/PORT.md` and use `migration/cep-src` as the source reference.",
+          "Wire every entrypoint in `uxp.config.ts`. Keep the starter’s build, watch, and package scripts.",
+          ""
+        ]
+      : bolt
       ? [
           "## New UI",
           `A ${extras.ui} port lives in \`bolt/\`. The loadable document is the parent index.html. It has no WebView.`,
           "Read `bolt/PORT.md`. Clone the CEP screens from `bolt/cep-src`. Do not replace them with a smaller page.",
           "Install dependencies in `bolt/` before building. Keep `build.modulePreload` false.",
-          "Keep `uxp-compat.js` first in `index.html` on every host. Add `uxp-tailwind.cjs` with `important: true`. After the build, run `node bolt/patch-react-doc.mjs <bundle>`. Read `bolt/PORT.md` before writing a dialog or a `<button>`.",
+          "Keep `uxp-compat.js` first in `index.html` on every host. Read `bolt/PORT.md` before writing a dialog or a `<button>`.",
+          ...(extras.ui === "bolt-react" ? ["After building React, run `node bolt/patch-react-doc.mjs <bundle>` from the destination folder."] : []),
           "These DOM and CSS gaps were reproduced in Premiere and are documented for Photoshop on the same UXP known-issues pages. Apply them in InDesign and Media Encoder too.",
           "`validate-uxp.mjs` printing OK does not mean a click survives.",
           ""

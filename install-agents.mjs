@@ -54,13 +54,20 @@ function linkSkill(parent, target, useRelative) {
   } catch {
     current = null;
   }
-  if (current?.isSymbolicLink()) fs.unlinkSync(dest);
-  else if (current) {
+  if (current?.isSymbolicLink()) {
+    if (path.resolve(path.dirname(dest), fs.readlinkSync(dest)) === target) return dest;
+    fs.unlinkSync(dest);
+  } else if (current) {
     throw new Error(`${dest} already exists and is not a symlink.`);
   }
   const linkTarget = useRelative ? path.relative(path.dirname(dest), target) : target;
-  fs.symlinkSync(linkTarget, dest);
+  fs.symlinkSync(linkTarget, dest, "dir");
   return dest;
+}
+
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  process.stdout.write("Usage: node install-agents.mjs [--global]\n");
+  process.exit(0);
 }
 
 if (!fs.existsSync(path.join(canonical, "SKILL.md"))) {

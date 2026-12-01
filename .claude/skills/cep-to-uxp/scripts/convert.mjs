@@ -6,7 +6,7 @@ const help = `Usage: node scripts/convert.mjs --input <cep-folder> --out <uxp-fo
 
 Read a CEP extension and write a new UXP plugin folder. Does not modify the CEP source.
 --ui is required. Do not pick a mode automatically.
-Prefer native UXP HTML or bolt-react / bolt-vue / bolt-svelte. Use retarget or keep only when the user chooses a WebView.
+Prefer native UXP HTML, native-ts, or bolt-react / bolt-vue / bolt-svelte. Use retarget or keep only when the user chooses a WebView.
 Exit 2 means every declared host is blocked and only a report was written.
 `;
 
