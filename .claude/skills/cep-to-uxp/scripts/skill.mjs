@@ -347,6 +347,21 @@ function adobeCheck(out) {
     throw new Error("Complete the browser comparison before the optional Adobe app check.");
   }
   const consent = session.asks.find((ask) => ask.id === "adobe-automation");
+  if (args.progress !== undefined) {
+    if (consent?.answer !== "automatic" || session.hostCheck) {
+      throw new Error("An active Adobe check with automatic consent is required to publish progress.");
+    }
+    if (!["waiting", "running"].includes(args.progress) || typeof args.task !== "string" || !args.task.trim() || args.result || args.capability) {
+      throw new Error("Use --progress waiting|running with --task describing the specific action.");
+    }
+    const task = args.task.trim();
+    const agent = session.hostAutomationAgent || "your agent app";
+    const detail = args.progress === "waiting"
+      ? `Waiting for permission: ${task}. Review the prompt in ${agent} or macOS, wherever it appears.`
+      : task;
+    setStep(out, adobeStep.id, args.progress, detail);
+    return;
+  }
   if (args.result) {
     if (consent?.answer !== "automatic") throw new Error("Get the user’s approval before recording an automated Adobe check.");
     if (!["verified", "blocked"].includes(args.result) || typeof args.evidence !== "string" || !args.evidence.trim()) {
@@ -377,7 +392,7 @@ function adobeCheck(out) {
   mutate(out, (draft) => { draft.hostAutomationAgent = agent; });
   publishAsk(out, {
     id: "adobe-automation", title: "Automatically check in Adobe?", kicker: "Optional host check",
-    prompt: `Allow ${agent} to use ${host} and UXP Developer Tools to check the port? Automatic checking may require separate permissions. Return to the original chat in ${agent} after choosing automatic checking and review each permission prompt separately.`,
+    prompt: `Allow ${agent} to use ${host} and UXP Developer Tools to check the port? Automatic checking may require separate permissions. If a permission is needed, return to the original chat in ${agent} and review each permission prompt separately.`,
     options: [
       option("automatic", "Check automatically", "Load the build and test the panel in Adobe."),
       option("manual", "Continue without automation", "Proceed with browser results. You can share your own Adobe checks during review.")

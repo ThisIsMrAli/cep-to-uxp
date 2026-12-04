@@ -485,7 +485,7 @@ function settleStep(out, draft, stepId) {
       setStepIn(draft, stepId, "skipped", evidence);
     } else if (decision?.value === "automatic") {
       const app = draft.hostAutomationAgent || "your agent app";
-      const detail = `Return to the original chat in ${app}. Review and approve each Adobe permission prompt separately.`;
+      const detail = `Preparing the Adobe check. If permission is needed, the dashboard will tell you when to return to ${app}.`;
       setStepIn(draft, stepId, "running", detail);
     }
     return;

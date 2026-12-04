@@ -198,8 +198,9 @@ test("Adobe desktop checking is opt-in and unavailable agents can proceed", (t) 
         continue;
       }
       const { out } = run("adobe-check", "--capability", "available", "--agent", "Codex");
+      assert.throws(() => run("adobe-check", "--progress", "waiting", "--task", "Open UXP Developer Tools"), /active Adobe check/);
       const ask = run("session", "ask", "--id", "adobe-automation");
-      assert.match(ask.question.prompt, /Return to the original chat in Codex/);
+      assert.match(ask.question.prompt, /return to the original chat in Codex/i);
       assert.match(ask.question.prompt, /each permission prompt separately/);
       if (sample === "static-html") run("session", "answer", "--id", "adobe-automation", "--value", route);
       else {
@@ -212,8 +213,19 @@ test("Adobe desktop checking is opt-in and unavailable agents can proceed", (t) 
       if (route === "manual") assert.equal(session.hostCheck.status, "manual");
       else {
         assert.equal(session.steps.find(({ id }) => id === "adobe-check").status, "running");
+        const step = () => readMerged(out).steps.find(({ id }) => id === "adobe-check");
+        run("adobe-check", "--progress", "waiting", "--task", "Open UXP Developer Tools");
+        assert.equal(step().status, "waiting");
+        assert.match(step().detail, /Open UXP Developer Tools.*Codex or macOS/);
+        run("adobe-check", "--progress", "running", "--task", "Loading the plugin");
+        assert.equal(step().status, "running");
+        assert.equal(step().detail, "Loading the plugin");
+        run("adobe-check", "--progress", "waiting", "--task", "Open Premiere Pro");
+        assert.match(step().detail, /Open Premiere Pro/);
         run("adobe-check", "--result", "blocked", "--evidence", "Developer Tools approval denied.");
         assert.equal(readMerged(out).hostCheck.status, "blocked");
+        assert.equal(step().status, "skipped");
+        assert.throws(() => run("adobe-check", "--progress", "running", "--task", "Retry"), /active Adobe check/);
       }
     }
   }
