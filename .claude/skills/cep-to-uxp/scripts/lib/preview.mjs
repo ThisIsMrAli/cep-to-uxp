@@ -145,7 +145,24 @@ export async function preparePreview({ out, manifestRoot, playground, theme }) {
   for (const input of inputs) {
     if (!fs.existsSync(path.join(root, input))) throw new Error(`Playground is missing ${input}. Run npm ci and npm run vendor in that checkout.`);
   }
-  const bundle = await rolldown({ input: path.join(root, inputs[0]), platform: "node" });
+  // Playground imports its WebView bootstrap as text through Vite's ?raw convention.
+  const bundle = await rolldown({
+    input: path.join(root, inputs[0]),
+    platform: "node",
+    plugins: [{
+      name: "playground-raw",
+      resolveId(source, importer) {
+        if (importer && source.startsWith(".") && source.endsWith("?raw")) {
+          return path.resolve(path.dirname(importer), source);
+        }
+      },
+      load(id) {
+        if (id.endsWith("?raw")) {
+          return `export default ${JSON.stringify(fs.readFileSync(id.slice(0, -4), "utf8"))};`;
+        }
+      }
+    }]
+  });
   const id = crypto.randomBytes(20).toString("hex");
   const staging = fs.mkdtempSync(path.join(out, ".preview-"));
   try {
@@ -171,7 +188,10 @@ export async function preparePreview({ out, manifestRoot, playground, theme }) {
     const files = listFiles(pluginRoot);
     const manifest = JSON.parse(files["manifest.json"]);
     const panels = manifest.entrypoints?.filter((entry) => entry.type === "panel") || [];
-    const hasWebview = manifest.requiredPermissions?.webview?.allow === "yes";
+    const webview = manifest.requiredPermissions?.webview;
+    const hasWebview = webview != null && webview.allow !== "no";
+    const playgroundWebview = contents(inputs[1]).includes("BOOT.webviews");
+    const legacyWebview = hasWebview && !playgroundWebview;
     const previewPages = Object.keys(files).filter((file) => /\.html?$/i.test(file) && !file.startsWith("webview/"));
     const documents = [];
     const parser = new DOMParser();
@@ -202,7 +222,7 @@ export async function preparePreview({ out, manifestRoot, playground, theme }) {
           fs.writeFileSync(path.join(staging, name), html);
           documents.push(name);
         };
-        save(document, hasWebview && panelFiles.length ? webviewPreview(preview.html, `/preview/${id}/uxp/`) : preview.html);
+        save(document, legacyWebview && panelFiles.length ? webviewPreview(preview.html, `/preview/${id}/uxp/`) : preview.html);
         if (!hasWebview) {
           for (const [file, name] of routes) {
             if (name !== document) save(name, render(file, content).html);
@@ -224,7 +244,7 @@ export async function preparePreview({ out, manifestRoot, playground, theme }) {
       dom.window.close();
     }
     for (const name of documents) fs.renameSync(path.join(staging, name), path.join(out, `${id}-${name}`));
-    const metadata = { id, playground: root, theme: selectedTheme, views, documents, ...(hasWebview ? { pluginRoot } : {}) };
+    const metadata = { id, playground: root, theme: selectedTheme, views, documents, ...(legacyWebview ? { pluginRoot } : {}), ...(hasWebview && playgroundWebview ? { playgroundWebview: true } : {}) };
     fs.writeFileSync(path.join(staging, "previews.json"), JSON.stringify(metadata));
     fs.renameSync(path.join(staging, "previews.json"), path.join(out, "previews.json"));
     const expired = previous?.documents || previous?.views?.map((view) => view.uxp) || [];
@@ -263,7 +283,7 @@ export function previewResponse(out, pathname) {
   const relative = decodeURIComponent(route);
   if (kind === "uxp") {
     if (preview?.documents?.includes(relative) || preview?.views.some((view) => view.uxp === relative)) {
-      return { type: "text/html", bytes: fs.readFileSync(path.join(out, `${id}-${relative}`)) };
+      return { type: "text/html", playgroundWebview: preview.playgroundWebview, bytes: fs.readFileSync(path.join(out, `${id}-${relative}`)) };
     }
     if (!preview?.pluginRoot || !relative.startsWith("webview/")) return null;
     const type = textTypes[path.extname(relative).toLowerCase()] || binaryTypes[path.extname(relative).toLowerCase()];

@@ -1,7 +1,7 @@
 {
   "name": "cep-to-uxp",
   "description": "Guided CEP-to-UXP migration for Photoshop, InDesign, Premiere Pro, and Media Encoder, with side-by-side previews, optional Adobe testing, and screenshot review.",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "author": {
     "name": "cep-to-uxp"
   },

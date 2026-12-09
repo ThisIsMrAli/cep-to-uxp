@@ -36,10 +36,11 @@ export function createDashboardServer({ out, assets, token = crypto.randomBytes(
       const result = previewResponse(out, url.pathname);
       if (!result) return send(res, 404, { error: "Preview asset unavailable." });
       const source = `http://${req.headers.host}${url.pathname.split("/").slice(0, 4).join("/")}/`;
+      const webviewData = result.playgroundWebview ? " data:" : "";
       res.writeHead(200, {
         ...headers(result.type + (/^text\//.test(result.type) ? "; charset=utf-8" : "")),
         "access-control-allow-origin": "null",
-        "content-security-policy": `sandbox allow-scripts; default-src 'none'; script-src ${source} 'unsafe-inline' 'unsafe-eval'; style-src ${source} 'unsafe-inline'; img-src ${source} data: blob:; font-src ${source} data:; media-src ${source} data: blob:; connect-src ${source}; frame-src ${source}; base-uri ${source}; form-action 'none'${result.nested || url.pathname.includes("/cep/") ? "" : "; frame-ancestors 'self'"}`
+        "content-security-policy": `sandbox allow-scripts; default-src 'none'; script-src ${source}${webviewData} 'unsafe-inline' 'unsafe-eval'; style-src ${source}${webviewData} 'unsafe-inline'; img-src ${source} data: blob:; font-src ${source} data:; media-src ${source} data: blob:; connect-src ${source}${webviewData}; frame-src ${source}; base-uri ${source}; form-action 'none'${result.nested || url.pathname.includes("/cep/") ? "" : "; frame-ancestors 'self'"}`
       });
       return res.end(result.bytes);
     }
