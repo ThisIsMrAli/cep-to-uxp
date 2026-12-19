@@ -2,7 +2,7 @@
 
 An agent skill for migrating an existing Adobe CEP panel to UXP for Photoshop, InDesign, Premiere Pro, or Media Encoder. Follow the work in a local dashboard with side-by-side previews, or stay in chat. The skill reads the CEP project and writes the UXP port to a separate folder.
 
-[Project site](https://thisismrali.github.io/cep-to-uxp/) · [Skill instructions](.claude/skills/cep-to-uxp/SKILL.md) · [Dashboard setup](.claude/skills/cep-to-uxp/references/migration-dashboard.md)
+[Project documentation](https://uxplugins.com/open-source/cep-to-uxp) · [Skill instructions](.claude/skills/cep-to-uxp/SKILL.md) · [Dashboard setup](https://uxplugins.com/open-source/cep-to-uxp/migration-dashboard)
 
 ## Install and start
 
