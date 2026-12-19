@@ -6,27 +6,29 @@ An agent skill for migrating an existing Adobe CEP panel to UXP for Photoshop, I
 
 ## Install and start
 
-Open your project folder in an agent with file and terminal access. Choose your tool and paste the first message into chat. After installation, start a fresh chat in the same folder and paste the second message.
+Choose your coding tool below. Both examples are messages you send to the AI. You can skip installation if you already have the skill.
 
 The agent uses Git and Node.js 20+ behind the scenes. For side-by-side previews, build the CEP panel and set up UXP Playground.
 
 <details>
 <summary><strong>Claude Code</strong></summary>
 
-**Install once**
+**1. Install once in Claude Code**
+
+Open your project in Claude Code. Copy the entire message below, paste it into the Claude Code conversation prompt and press Enter. Do not run it as a shell command. Let the agent handle the setup.
 
 ```text
-Install cep-to-uxp for Claude Code from
+Please install cep-to-uxp for Claude Code from
 https://github.com/ThisIsMrAli/cep-to-uxp
-Clone or reuse a permanent checkout outside my project.
-Link its .claude/skills/cep-to-uxp folder into
-~/.claude/skills/ without replacing existing installations.
-Verify SKILL.md and the scripts through the link.
+Keep the repository outside my project and link its
+.claude/skills/cep-to-uxp folder into ~/.claude/skills/
+Preserve existing installations. Check that the skill and its
+scripts are accessible, then tell me when it is ready.
 ```
 
-**Start a session**
+**2. Use the skill in a new chat**
 
-Open your project in Claude Code. Use the slash command in a new session.
+Once Claude Code confirms installation, start a new conversation in the same project. Paste the example below into the Claude Code conversation prompt and press Enter. You can change the task to fit your project.
 
 ```text
 /cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
@@ -37,20 +39,22 @@ Open your project in Claude Code. Use the slash command in a new session.
 <details>
 <summary><strong>Codex</strong></summary>
 
-**Install once**
+**1. Install once in Codex**
+
+Open your project in Codex. Copy the entire message below, paste it into the Codex chat box and press Enter. Do not run it as a shell command. Let the agent handle the setup.
 
 ```text
-Install cep-to-uxp for Codex from
+Please install cep-to-uxp for Codex from
 https://github.com/ThisIsMrAli/cep-to-uxp
-Clone or reuse a permanent checkout outside my project.
-Link its .claude/skills/cep-to-uxp folder into
-~/.agents/skills/ without replacing existing installations.
-Verify SKILL.md and the scripts through the link.
+Keep the repository outside my project and link its
+.claude/skills/cep-to-uxp folder into ~/.agents/skills/
+Preserve existing installations. Check that the skill and its
+scripts are accessible, then tell me when it is ready.
 ```
 
-**Start a session**
+**2. Use the skill in a new chat**
 
-Open your project in Codex. Type $ to find the installed skill.
+Once Codex confirms installation, start a new conversation in the same project. Paste the example below into the Codex chat box and press Enter. You can change the task to fit your project.
 
 ```text
 $cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
@@ -61,20 +65,22 @@ $cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and c
 <details>
 <summary><strong>Cursor</strong></summary>
 
-**Install once**
+**1. Install once in Cursor**
+
+Open your project in Cursor. Copy the entire message below, paste it into the Cursor chat box in Agent mode and press Enter. Do not run it as a shell command. Let the agent handle the setup.
 
 ```text
-Install cep-to-uxp for Cursor from
+Please install cep-to-uxp for Cursor from
 https://github.com/ThisIsMrAli/cep-to-uxp
-Clone or reuse a permanent checkout outside my project.
-Link its .claude/skills/cep-to-uxp folder into
-~/.cursor/skills/ without replacing existing installations.
-Verify SKILL.md and the scripts through the link.
+Keep the repository outside my project and link its
+.claude/skills/cep-to-uxp folder into ~/.cursor/skills/
+Preserve existing installations. Check that the skill and its
+scripts are accessible, then tell me when it is ready.
 ```
 
-**Start a session**
+**2. Use the skill in a new chat**
 
-Open your project in Cursor. In Agent chat, type / and select the skill before adding the request.
+Once Cursor confirms installation, start a new conversation in the same project. Paste the example below into the Cursor chat box in Agent mode and press Enter. You can change the task to fit your project.
 
 ```text
 /cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
@@ -85,20 +91,22 @@ Open your project in Cursor. In Agent chat, type / and select the skill before a
 <details>
 <summary><strong>Gemini CLI</strong></summary>
 
-**Install once**
+**1. Install once in Gemini CLI**
+
+Open your project in Gemini CLI. Copy the entire message below, paste it into the Gemini CLI conversation prompt and press Enter. Do not run it as a shell command. Let the agent handle the setup.
 
 ```text
-Install cep-to-uxp for Gemini CLI from
+Please install cep-to-uxp for Gemini CLI from
 https://github.com/ThisIsMrAli/cep-to-uxp
-Clone or reuse a permanent checkout outside my project.
-Link its .claude/skills/cep-to-uxp folder into
-~/.gemini/skills/ without replacing existing installations.
-Verify SKILL.md and the scripts through the link.
+Keep the repository outside my project and link its
+.claude/skills/cep-to-uxp folder into ~/.gemini/skills/
+Preserve existing installations. Check that the skill and its
+scripts are accessible, then tell me when it is ready.
 ```
 
-**Start a session**
+**2. Use the skill in a new chat**
 
-Open your project in Gemini CLI. Use /skills list to check discovery, then ask for the skill by name.
+Once Gemini CLI confirms installation, start a new conversation in the same project. Paste the example below into the Gemini CLI conversation prompt and press Enter. You can change the task to fit your project.
 
 ```text
 Use cep-to-uxp to migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
