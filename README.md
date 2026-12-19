@@ -6,19 +6,107 @@ An agent skill for migrating an existing Adobe CEP panel to UXP for Photoshop, I
 
 ## Install and start
 
-The guided workflow requires Node.js 20 or newer and an agent with terminal access. Run the command for your agent.
+Open your project folder in an agent with file and terminal access. Choose your tool and paste the first message into chat. After installation, start a fresh chat in the same folder and paste the second message.
 
-```bash
-npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a cursor
-npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a claude-code
-npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a codex
+The agent uses Git and Node.js 20+ behind the scenes. For side-by-side previews, build the CEP panel and set up UXP Playground.
+
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+**Install once**
+
+```text
+Install cep-to-uxp for Claude Code from
+https://github.com/ThisIsMrAli/cep-to-uxp
+Clone or reuse a permanent checkout outside my project.
+Link its .claude/skills/cep-to-uxp folder into
+~/.claude/skills/ without replacing existing installations.
+Verify SKILL.md and the scripts through the link.
 ```
 
-Use `-a gemini-cli`, `-a windsurf`, `-a github-copilot`, `-a continue`, or `-a opencode` for those agents. Add `-g` for a global install. From a local clone, use `.` in place of the GitHub repository name.
+**Start a session**
 
-Ask your agent to use the skill and give it the CEP extension folder or repository.
+Open your project in Claude Code. Use the slash command in a new session.
 
-> Use cep-to-uxp to migrate "/path/to/my-cep-project" to Photoshop. Ask me before choosing the UI stack or destination.
+```text
+/cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
+```
+
+</details>
+
+<details>
+<summary><strong>Codex</strong></summary>
+
+**Install once**
+
+```text
+Install cep-to-uxp for Codex from
+https://github.com/ThisIsMrAli/cep-to-uxp
+Clone or reuse a permanent checkout outside my project.
+Link its .claude/skills/cep-to-uxp folder into
+~/.agents/skills/ without replacing existing installations.
+Verify SKILL.md and the scripts through the link.
+```
+
+**Start a session**
+
+Open your project in Codex. Type $ to find the installed skill.
+
+```text
+$cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
+```
+
+</details>
+
+<details>
+<summary><strong>Cursor</strong></summary>
+
+**Install once**
+
+```text
+Install cep-to-uxp for Cursor from
+https://github.com/ThisIsMrAli/cep-to-uxp
+Clone or reuse a permanent checkout outside my project.
+Link its .claude/skills/cep-to-uxp folder into
+~/.cursor/skills/ without replacing existing installations.
+Verify SKILL.md and the scripts through the link.
+```
+
+**Start a session**
+
+Open your project in Cursor. In Agent chat, type / and select the skill before adding the request.
+
+```text
+/cep-to-uxp Migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
+```
+
+</details>
+
+<details>
+<summary><strong>Gemini CLI</strong></summary>
+
+**Install once**
+
+```text
+Install cep-to-uxp for Gemini CLI from
+https://github.com/ThisIsMrAli/cep-to-uxp
+Clone or reuse a permanent checkout outside my project.
+Link its .claude/skills/cep-to-uxp folder into
+~/.gemini/skills/ without replacing existing installations.
+Verify SKILL.md and the scripts through the link.
+```
+
+**Start a session**
+
+Open your project in Gemini CLI. Use /skills list to check discovery, then ask for the skill by name.
+
+```text
+Use cep-to-uxp to migrate this CEP panel to Photoshop. Ask me about the UI stack and create the port in a separate folder.
+```
+
+</details>
+
+For a project-only install, replace ~/ with ./ in the destination. Keep the checkout in place so the link continues to work.
 
 You can choose **Live dashboard** or **Stay in chat** when the session starts. The dashboard runs on loopback, so the browser and agent need access to the same local machine. If the agent pauses, type **continue** in the original chat.
 
@@ -29,6 +117,22 @@ You can choose **Live dashboard** or **Stay in chat** when the session starts. T
 /plugin marketplace add ThisIsMrAli/cep-to-uxp
 /plugin install cep-to-uxp@cep-to-uxp
 ```
+
+</details>
+
+<details>
+<summary>Optional terminal installation</summary>
+
+
+The guided workflow requires Node.js 20 or newer and an agent with terminal access. Run the command for your agent.
+
+```bash
+npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a cursor
+npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a claude-code
+npx skills add ThisIsMrAli/cep-to-uxp --skill cep-to-uxp -a codex
+```
+
+Use `-a gemini-cli`, `-a windsurf`, `-a github-copilot`, `-a continue`, or `-a opencode` for those agents. Add `-g` for a global install. From a local clone, use `.` in place of the GitHub repository name.
 
 </details>
 
